@@ -1,0 +1,8 @@
+target/
+.tools/
+.idea/
+.vscode/
+*.iml
+.env
+application-local.properties
+data/movielens/
