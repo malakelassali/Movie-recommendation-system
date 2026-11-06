@@ -8,6 +8,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -20,6 +22,9 @@ public final class RatingSnapshot {
     private final List<Rating> ratings;
     private final Map<Integer, Map<Integer, Double>> byUser;
     private final Map<Integer, Map<Integer, Double>> byMovie;
+    private final OptionalDouble globalMean;
+    private final Map<Integer, Double> userMeans;
+    private final Map<Integer, Double> movieMeans;
 
     private RatingSnapshot(long revision, Collection<Rating> observations) {
         if (revision < 0) {
@@ -43,6 +48,9 @@ public final class RatingSnapshot {
         }
         byUser = freeze(users);
         byMovie = freeze(movies);
+        globalMean= ratings.stream().mapToInt(Rating::stars).average();
+        userMeans= calculateMeans(byUser);
+        movieMeans= calculateMeans(byMovie);
     }
 
     public static RatingSnapshot from(long revision, Collection<Rating> observations) {
@@ -63,6 +71,44 @@ public final class RatingSnapshot {
 
     public Map<Integer, Double> ratingsByMovie(int movieId) {
         return byMovie.getOrDefault(movieId, Map.of());
+    }
+
+    /** Empty when the snapshot has no observed ratings. */
+    public OptionalDouble globalMean() {
+        return globalMean;
+    }
+
+    public OptionalDouble userMean(int userId) {
+        Double mean= userMeans.get(userId);
+        return mean == null ? OptionalDouble.empty() : OptionalDouble.of(mean);
+    }
+
+    public OptionalDouble movieMean(int movieId) {
+        Double mean= movieMeans.get(movieId);
+        return mean == null ? OptionalDouble.empty() : OptionalDouble.of(mean);
+    }
+
+    public int userRatingCount(int userId) {
+        return ratingsByUser(userId).size();
+    }
+
+    public int movieRatingCount(int movieId) {
+        return ratingsByMovie(movieId).size();
+    }
+
+    public Set<Integer> userIds() {
+        return byUser.keySet();
+    }
+
+    public Set<Integer> movieIds() {
+        return byMovie.keySet();
+    }
+
+    private static Map<Integer, Double> calculateMeans(Map<Integer, Map<Integer, Double>> index) {
+        Map<Integer, Double> means= new TreeMap<>();
+        index.forEach((id, vector) -> means.put(id,
+                vector.values().stream().mapToDouble(Double::doubleValue).average().orElseThrow()));
+        return Collections.unmodifiableMap(means);
     }
 
     private static Map<Integer, Map<Integer, Double>> freeze(Map<Integer, Map<Integer, Double>> source) {
