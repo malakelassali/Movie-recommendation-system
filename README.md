@@ -8,7 +8,8 @@ Team: Aya, Malak and Douae.
 
 - Rating model and sparse rating data indexed by user and movie.
 - Cosine and Pearson similarity calculations.
-- Unit tests for rating validation, data handling and similarity calculations.
+- Rating averages, a popularity baseline, and RMSE/precision-at-k metrics.
+- Unit tests for ratings, similarity calculations, metrics and recommendations.
 
 ## Run tests
 
