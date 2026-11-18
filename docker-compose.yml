@@ -1,0 +1,20 @@
+services:
+  mysql:
+    image: mysql:8.0.36
+    container_name: movierec-mysql
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-movierec}
+      MYSQL_USER: ${DB_USER:-movierec}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    ports:
+      - "3306:3306"
+    volumes:
+      - movierec-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  movierec-data:
