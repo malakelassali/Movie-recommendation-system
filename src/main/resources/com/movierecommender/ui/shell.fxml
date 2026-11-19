@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<BorderPane xmlns:fx="http://javafx.com/fxml/1" styleClass="app-shell">
+    <fx:define>
+        <ToggleGroup fx:id="navigation"/>
+    </fx:define>
+    <left>
+        <VBox spacing="10" prefWidth="210" styleClass="sidebar">
+            <padding><Insets top="30" right="18" bottom="24" left="18"/></padding>
+            <Label text="MOVIE ROOM" styleClass="brand"/>
+            <Label text="Discover your next watch" styleClass="tagline" wrapText="true"/>
+            <Region prefHeight="25"/>
+            <ToggleButton id="navCatalogue" text="Catalogue" userData="Catalogue" selected="true" toggleGroup="$navigation" maxWidth="Infinity"/>
+            <ToggleButton id="navProfiles" text="Profiles" userData="Profiles" toggleGroup="$navigation" maxWidth="Infinity"/>
+            <ToggleButton id="navRecommendations" text="Recommendations" userData="Recommendations" toggleGroup="$navigation" maxWidth="Infinity"/>
+            <ToggleButton id="navTraining" text="Training" userData="Training" toggleGroup="$navigation" maxWidth="Infinity"/>
+            <ToggleButton id="navEvaluation" text="Evaluation" userData="Evaluation" toggleGroup="$navigation" maxWidth="Infinity"/>
+            <Region VBox.vgrow="ALWAYS"/>
+            <Label text="Development preview · sample data" styleClass="tagline" wrapText="true"/>
+        </VBox>
+    </left>
+    <center>
+        <VBox spacing="20">
+            <padding><Insets top="32" right="30" bottom="24" left="30"/></padding>
+            <Label fx:id="pageTitle" styleClass="page-title"/>
+            <Label fx:id="pageDescription" styleClass="description" wrapText="true"/>
+            <VBox fx:id="cataloguePane" spacing="18" VBox.vgrow="ALWAYS">
+                <HBox spacing="12">
+                    <TextField fx:id="searchField" promptText="Search movies" HBox.hgrow="ALWAYS"/>
+                    <ComboBox fx:id="genreFilter" prefWidth="170" accessibleText="Filter by genre"/>
+                </HBox>
+                <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
+                    <content><FlowPane fx:id="movieCards" hgap="16" vgap="16"/></content>
+                </ScrollPane>
+                <HBox spacing="12" alignment="CENTER_LEFT">
+                    <Label fx:id="catalogueStatus" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                    <Button fx:id="previousButton" text="Previous" onAction="#previousPage"/>
+                    <Button fx:id="nextButton" text="Next" onAction="#nextPage"/>
+                </HBox>
+            </VBox>
+            <VBox fx:id="placeholderPane" spacing="12" visible="false" managed="false" styleClass="placeholder">
+                <Label text="Screen ready for the next step" styleClass="movie-title"/>
+                <Label text="Use the navigation to explore the application skeleton." wrapText="true"/>
+            </VBox>
+        </VBox>
+    </center>
+</BorderPane>
