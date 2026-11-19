@@ -29,10 +29,6 @@ Linux/macOS:
 
 ## Desktop application (C1)
 
-The JavaFX setup is committed first. The application classes and resources are
-being prepared in a follow-up commit. The launch command and screen descriptions
-below apply once those files are available.
-
 Use a JDK 21 or newer installation and set JAVA_HOME to its directory.
 JavaFX 21.0.2 and the JavaFX Maven plugin 0.0.8 are pinned in pom.xml.
 Maven downloads the platform-specific JavaFX libraries on the first run.
