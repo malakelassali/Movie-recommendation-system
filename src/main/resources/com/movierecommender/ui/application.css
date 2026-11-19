@@ -1,0 +1,35 @@
+.root {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 14px;
+    -fx-background-color: #f4f2ed;
+    -fx-text-fill: #202d34;
+}
+.label { -fx-text-fill: #202d34; }
+.sidebar { -fx-background-color: #192d32; }
+.brand { -fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #f5f1e7; }
+.tagline { -fx-text-fill: #b8cbca; -fx-font-size: 12px; }
+.sidebar .toggle-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #c8d7d4;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 13 12;
+    -fx-background-radius: 7;
+    -fx-cursor: hand;
+}
+.sidebar .toggle-button:hover { -fx-background-color: #294348; }
+.sidebar .toggle-button:selected { -fx-background-color: #d6e9b7; -fx-text-fill: #192d32; }
+.page-title { -fx-font-size: 32px; -fx-font-weight: bold; }
+.description, .movie-genres { -fx-text-fill: #5d6a70; }
+.movie-card, .placeholder {
+    -fx-background-color: white;
+    -fx-background-radius: 10;
+    -fx-border-color: #e0e3db;
+    -fx-border-radius: 10;
+}
+.placeholder { -fx-padding: 28; }
+.movie-title { -fx-font-size: 18px; -fx-font-weight: bold; }
+.movie-year { -fx-text-fill: #527567; -fx-font-size: 12px; }
+.scroll-pane, .scroll-pane > .viewport { -fx-background-color: transparent; }
+.text-field, .combo-box { -fx-background-color: white; -fx-padding: 9; }
+.button { -fx-background-color: #dce7d2; -fx-padding: 9 16; -fx-cursor: hand; }
+.button:hover { -fx-background-color: #c5d9b4; }
