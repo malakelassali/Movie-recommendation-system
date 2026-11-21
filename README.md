@@ -9,7 +9,32 @@ Team: Aya, Malak and Douae.
 - Rating model and sparse rating data indexed by user and movie.
 - Cosine and Pearson similarity calculations.
 - Rating averages, a popularity baseline, and RMSE/precision-at-k metrics.
+- User-based collaborative filtering with cosine or Pearson, including scoring evidence.
 - Unit tests for ratings, similarity calculations, metrics and recommendations.
+
+## User-based prediction evidence
+
+`UserBasedRecommender.predictWithExplanation(userId, movieId)` returns a
+`UserBasedPrediction`. `recommendWithExplanations(userId, candidates, limit)`
+returns ranked predictions with the same evidence. Configure the engine with
+either `CosineSimilarity` or `PearsonSimilarity`.
+
+Each result identifies the user, movie and snapshot revision, and contains the
+target user's training mean, the final score and the score before clamping.
+Each selected neighbour contributes its user ID, overlap count, similarity,
+candidate rating, full training mean and signed weighted deviation. Reconstruct
+the unclamped score by adding the target mean to the sum of weighted deviations
+divided by the sum of similarities. Keep negative and zero contributions when
+checking the calculation; a UI can select positive contributions for supporting
+reasons.
+
+Fallback reasons distinguish empty training data, an unknown user, insufficient
+history, no eligible neighbours and no eligible neighbours rating the candidate.
+A fallback has no neighbour contributions or unclamped collaborative score.
+Its final score comes from the popularity baseline, or is empty for empty
+training data. Display text and catalogue lookups belong in application services.
+The snapshot revision identifies the evidence's data version; services can
+compare it with the current database revision to detect stale results.
 
 ## Run tests
 

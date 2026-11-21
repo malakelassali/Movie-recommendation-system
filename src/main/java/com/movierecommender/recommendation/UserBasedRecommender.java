@@ -34,13 +34,26 @@ public final class UserBasedRecommender {
     }
 
     public OptionalDouble predict(int userId, int movieId) {
+        return predictWithExplanation(userId, movieId).predictedRating();
+    }
+
+    /** Calculates a score and keeps the numbers used so we can explain it. */
+    public UserBasedPrediction predictWithExplanation(int userId, int movieId) {
         if (userId <= 0 || movieId <= 0) {
             throw new IllegalArgumentException("User and movie IDs must be positive");
         }
-        return predict(movieId, training.userMean(userId), neighbours(userId));
+        return predict(userId, movieId, training.userMean(userId), neighbours(userId));
     }
 
     public List<ScoredMovie> recommend(int userId, Collection<Integer> candidateMovieIds, int limit) {
+        return recommendWithExplanations(userId, candidateMovieIds, limit).stream()
+                .map(result -> new ScoredMovie(result.movieId(), result.predictedRating().orElseThrow()))
+                .toList();
+    }
+
+    /** Returns the recommended movies in score order, with the calculation for each one. */
+    public List<UserBasedPrediction> recommendWithExplanations(
+            int userId, Collection<Integer> candidateMovieIds, int limit) {
         Objects.requireNonNull(candidateMovieIds, "Candidates must not be null");
         if (userId <= 0 || limit < 0) {
             throw new IllegalArgumentException("User ID must be positive and limit nonnegative");
@@ -64,9 +77,10 @@ public final class UserBasedRecommender {
         OptionalDouble userMean= training.userMean(userId);
         List<Neighbour> neighbours= neighbours(userId);
         return candidates.stream()
-                .map(movieId-> new ScoredMovie(movieId, predict(movieId, userMean, neighbours).orElseThrow()))
-                .sorted(Comparator.comparingDouble(ScoredMovie::predictedRating).reversed()
-                        .thenComparingInt(ScoredMovie::movieId))
+                .map(movieId -> predict(userId, movieId, userMean, neighbours))
+                .sorted(Comparator.comparingDouble((UserBasedPrediction result) ->
+                                result.predictedRating().orElseThrow()).reversed()
+                        .thenComparingInt(UserBasedPrediction::movieId))
                 .limit(limit)
                 .toList();
     }
@@ -93,7 +107,7 @@ public final class UserBasedRecommender {
             }
             double weight= similarity.calculate(target, other);
             if (Double.isFinite(weight) && weight > 0) {
-                result.add(new Neighbour(otherId, weight));
+                result.add(new Neighbour(otherId, weight, overlap));
             }
         }
         result.sort(Comparator.comparingDouble(Neighbour::weight).reversed()
@@ -101,14 +115,12 @@ public final class UserBasedRecommender {
         return result;
     }
 
-    private OptionalDouble predict(int movieId, OptionalDouble userMean, List<Neighbour> neighbours) {
-        if (userMean.isEmpty()) {
-            return baseline.predict(movieId);
-        }
+    private UserBasedPrediction predict(int userId, int movieId, OptionalDouble userMean,
+                                        List<Neighbour> neighbours) {
         Map<Integer, Double> ratings= training.ratingsByMovie(movieId);
+        List<UserBasedPrediction.Contribution> contributions = new ArrayList<>();
         double weightedDeviation= 0;
         double totalWeight= 0;
-        int count= 0;
         for (Neighbour neighbour : neighbours) {
             Double stars= ratings.get(neighbour.userId());
             if (stars == null) {
@@ -116,19 +128,43 @@ public final class UserBasedRecommender {
             }
             // Similarity uses shared movies; this mean uses the neighbour's whole training history.
             double mean= training.userMean(neighbour.userId()).orElseThrow();
-            weightedDeviation+= neighbour.weight() * (stars-mean);
+            UserBasedPrediction.Contribution contribution = new UserBasedPrediction.Contribution(
+                    neighbour.userId(), neighbour.overlap(), neighbour.weight(), stars, mean);
+            contributions.add(contribution);
+            weightedDeviation += contribution.weightedDeviation();
             totalWeight += neighbour.weight();
-            if (++count == maxNeighbours) {
+            if (contributions.size() == maxNeighbours) {
                 break;
             }
         }
         if (totalWeight==0) {
-            return baseline.predict(movieId);
+            return new UserBasedPrediction(userId, movieId, training.revision(), userMean,
+                    baseline.predict(movieId), OptionalDouble.empty(), contributions,
+                    fallbackReason(userId, userMean, neighbours));
         }
         double prediction= userMean.orElseThrow() + weightedDeviation/totalWeight;
-        return OptionalDouble.of(Math.clamp(prediction, 1.0, 5.0));
+        return new UserBasedPrediction(userId, movieId, training.revision(), userMean,
+                OptionalDouble.of(Math.clamp(prediction, 1.0, 5.0)), OptionalDouble.of(prediction),
+                contributions, UserBasedPrediction.FallbackReason.NONE);
     }
 
-    private record Neighbour(int userId, double weight) {
+    private UserBasedPrediction.FallbackReason fallbackReason(
+            int userId, OptionalDouble userMean, List<Neighbour> neighbours) {
+        if (training.globalMean().isEmpty()) {
+            return UserBasedPrediction.FallbackReason.NO_TRAINING_RATINGS;
+        }
+        if (userMean.isEmpty()) {
+            return UserBasedPrediction.FallbackReason.UNKNOWN_USER;
+        }
+        if (training.userRatingCount(userId) < minOverlap) {
+            return UserBasedPrediction.FallbackReason.INSUFFICIENT_HISTORY;
+        }
+        if (neighbours.isEmpty()) {
+            return UserBasedPrediction.FallbackReason.NO_ELIGIBLE_NEIGHBOURS;
+        }
+        return UserBasedPrediction.FallbackReason.NO_RATING_SUPPORT;
+    }
+
+    private record Neighbour(int userId, double weight, int overlap) {
     }
 }

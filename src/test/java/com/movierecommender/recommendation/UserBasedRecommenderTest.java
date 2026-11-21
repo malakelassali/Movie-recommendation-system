@@ -196,6 +196,102 @@ class UserBasedRecommenderTest {
         }
     }
 
+    @Test
+    void explanationContainsTheActualSelectedNeighboursAndReconstructsBothMetrics() {
+        for (var metric : List.of(new PearsonSimilarity(), new CosineSimilarity())) {
+            UserBasedRecommender recommender = new UserBasedRecommender(training, metric, 2, 2, 2);
+            UserBasedPrediction result = recommender.predictWithExplanation(1, 40);
+            assertEquals(1, result.userId());
+            assertEquals(40, result.movieId());
+            assertEquals(training.revision(), result.snapshotRevision());
+            assertEquals(UserBasedPrediction.FallbackReason.NONE, result.fallbackReason());
+            assertEquals(List.of(2, 3), result.contributions().stream()
+                    .map(UserBasedPrediction.Contribution::userId).toList());
+            double weightedDeviation = 0;
+            double totalWeight = 0;
+            for (var contribution : result.contributions()) {
+                assertEquals(3, contribution.overlap());
+                assertEquals(metric.calculate(training.ratingsByUser(1),
+                                training.ratingsByUser(contribution.userId())),
+                        contribution.similarity(), TOLERANCE);
+                assertEquals(training.ratingsByMovie(40).get(contribution.userId()), contribution.rating());
+                assertEquals(training.userMean(contribution.userId()).orElseThrow(), contribution.userMean());
+                weightedDeviation += contribution.weightedDeviation();
+                totalWeight += contribution.similarity();
+            }
+            assertEquals(result.userMean().orElseThrow() + weightedDeviation / totalWeight,
+                    result.unclampedRating().orElseThrow(), TOLERANCE);
+            assertEquals(recommender.predict(1, 40), result.predictedRating());
+            assertThrows(UnsupportedOperationException.class, result.contributions()::clear);
+        }
+    }
+
+    @Test
+    void explanationsRetainZeroAndNegativeContributionsUsedInScoring() {
+        UserBasedRecommender recommender = pearson(training, 2, 2);
+        var result = recommender.predictWithExplanation(1, 50);
+        assertEquals(0, result.contributions().get(0).weightedDeviation(), TOLERANCE);
+        assertEquals(-1, result.contributions().get(1).weightedDeviation(), TOLERANCE);
+        assertEquals(2.5, result.predictedRating().orElseThrow(), TOLERANCE);
+        assertEquals(List.of(2), pearson(training, 1, 2).predictWithExplanation(1, 40)
+                .contributions().stream().map(UserBasedPrediction.Contribution::userId).toList());
+    }
+
+    @Test
+    void explanationsDistinguishFallbackReasonsWithoutInventingNeighbourEvidence() {
+        UserBasedRecommender recommender = pearson(training, 2, 2);
+        assertEquals(UserBasedPrediction.FallbackReason.UNKNOWN_USER,
+                recommender.predictWithExplanation(99, 40).fallbackReason());
+        assertEquals(UserBasedPrediction.FallbackReason.INSUFFICIENT_HISTORY,
+                pearson(training, 2, 4).predictWithExplanation(1, 40).fallbackReason());
+        var unsupported = recommender.predictWithExplanation(1, 999);
+        assertEquals(UserBasedPrediction.FallbackReason.NO_RATING_SUPPORT, unsupported.fallbackReason());
+        assertEquals(new PopularityBaseline(training, 2).predict(999), unsupported.predictedRating());
+        assertTrue(unsupported.unclampedRating().isEmpty());
+        assertTrue(unsupported.contributions().isEmpty());
+
+        RatingSnapshot disjoint = RatingSnapshot.from(9, List.of(
+                new Rating(1, 10, 5), new Rating(1, 20, 1), new Rating(2, 40, 4)));
+        assertEquals(UserBasedPrediction.FallbackReason.NO_ELIGIBLE_NEIGHBOURS,
+                pearson(disjoint, 2, 2).predictWithExplanation(1, 40).fallbackReason());
+        var empty = pearson(RatingSnapshot.from(0, List.of()), 2, 2).predictWithExplanation(1, 40);
+        assertEquals(UserBasedPrediction.FallbackReason.NO_TRAINING_RATINGS, empty.fallbackReason());
+        assertTrue(empty.predictedRating().isEmpty());
+        assertTrue(empty.contributions().isEmpty());
+    }
+
+    @Test
+    void explanationRetainsUnclampedScoreSoTheFinalRatingCanBeReconstructed() {
+        RatingSnapshot high = RatingSnapshot.from(12, List.of(
+                new Rating(1, 10, 5), new Rating(1, 20, 4),
+                new Rating(2, 10, 2), new Rating(2, 20, 1), new Rating(2, 40, 5)));
+        var result = pearson(high, 2, 2).predictWithExplanation(1, 40);
+        assertEquals(41.0 / 6, result.unclampedRating().orElseThrow(), TOLERANCE);
+        assertEquals(5, result.predictedRating().orElseThrow());
+    }
+
+    @Test
+    void explainedRankingMatchesScoresAndReusesSimilarities() {
+        int[] comparisons = {0};
+        PearsonSimilarity metric = new PearsonSimilarity();
+        UserBasedRecommender recommender = new UserBasedRecommender(training, (left, right) -> {
+            comparisons[0]++;
+            return metric.calculate(left, right);
+        }, 2, 2, 2);
+        var results = recommender.recommendWithExplanations(1, List.of(10, 60, 50, 40, 40), 2);
+        assertEquals(3, comparisons[0]);
+        assertEquals(List.of(40, 50), results.stream().map(UserBasedPrediction::movieId).toList());
+        for (var result : results) {
+            assertEquals(pearson(training, 2, 2).predictWithExplanation(1, result.movieId()), result);
+        }
+        assertThrows(UnsupportedOperationException.class, results::clear);
+        assertTrue(recommender.recommendWithExplanations(1, List.of(10, 20, 30), 3).isEmpty());
+        assertTrue(recommender.recommendWithExplanations(1, List.of(40), 0).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> recommender.predictWithExplanation(0, 40));
+        assertThrows(IllegalArgumentException.class,
+                () -> recommender.recommendWithExplanations(1, List.of(-1), 0));
+    }
+
     private static UserBasedRecommender pearson(RatingSnapshot ratings, int neighbours, int minOverlap) {
         return new UserBasedRecommender(ratings, new PearsonSimilarity(), neighbours, minOverlap, 2);
     }
