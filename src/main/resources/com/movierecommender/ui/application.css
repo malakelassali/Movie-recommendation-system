@@ -234,3 +234,12 @@
 .progress-bar > .bar {
     -fx-background-color: #ef5350;
 }
+.estimated-score {
+    -fx-font-size: 13px;
+    -fx-text-fill: #ffd27a;
+}
+.explanation-panel {
+    -fx-padding: 22;
+    -fx-background-color: #191f2a;
+    -fx-background-radius: 8;
+}
