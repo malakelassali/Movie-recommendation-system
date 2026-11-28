@@ -5,6 +5,7 @@ import com.movierecommender.domain.Movie;
 import com.movierecommender.service.CatalogueService;
 import com.movierecommender.service.MovieMedia;
 import com.movierecommender.service.ProfileService;
+import com.movierecommender.service.RecommendationService;
 import com.movierecommender.service.TmdbPosterService;
 
 import java.io.IOException;
@@ -37,6 +38,9 @@ public final class ShellController {
     private final TmdbPosterService posters;
     private final Executor workers;
     private final ProfileService profiles;
+    private final RecommendationService recommendations;
+    private RecommendationsController recommendationsController;
+    @FXML private StackPane recommendationsPane;
 
     private final ProfileSession session = new ProfileSession();
 
@@ -78,16 +82,32 @@ public final class ShellController {
             CatalogueService catalogue,
             TmdbPosterService posters,
             Executor workers,
-            ProfileService profiles
+            ProfileService profiles,
+            RecommendationService recommendations
     ) {
         this.catalogue = catalogue;
         this.posters = posters;
         this.workers = workers;
         this.profiles = profiles;
+        this.recommendations = recommendations;
     }
 
     @FXML
     private void initialize() {
+        var recommendationLoader = new FXMLLoader(getClass().getResource(
+                "/com/movierecommender/ui/recommendations.fxml"));
+        recommendationsController = new RecommendationsController(
+                recommendations, session, workers, this::openDetails,
+                () -> navigation.getToggles().stream()
+                        .filter(toggle -> toggle.getUserData().equals("Profiles"))
+                        .findFirst().ifPresent(navigation::selectToggle),
+                this::mediaFor);
+        recommendationLoader.setController(recommendationsController);
+        try {
+            recommendationsPane.getChildren().setAll((Node) recommendationLoader.load());
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not load recommendations", error);
+        }
         var profileLoader = new FXMLLoader(getClass().getResource(
                 "/com/movierecommender/ui/profiles.fxml"
         ));
@@ -140,6 +160,12 @@ public final class ShellController {
                     boolean selectingProfile =
                             selected.getUserData().equals("Profiles");
 
+                    boolean recommending =
+                            selected.getUserData().equals("Recommendations");
+                    recommendationsPane.setVisible(recommending);
+                    recommendationsPane.setManaged(recommending);
+                    recommendationsController.setActive(recommending);
+
                     cataloguePane.setVisible(browsing);
                     cataloguePane.setManaged(browsing);
 
@@ -147,11 +173,11 @@ public final class ShellController {
                     profilesPane.setManaged(selectingProfile);
 
                     placeholderPane.setVisible(
-                            !browsing && !selectingProfile
+                            !browsing && !selectingProfile && !recommending
                     );
 
                     placeholderPane.setManaged(
-                            !browsing && !selectingProfile
+                            !browsing && !selectingProfile && !recommending
                     );
 
                     pageTitle.setText(
