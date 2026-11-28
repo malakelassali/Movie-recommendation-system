@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<ScrollPane xmlns:fx="http://javafx.com/fxml/1" fitToWidth="true" hbarPolicy="NEVER">
+    <content>
+        <VBox spacing="22" styleClass="library">
+            <Label text="DISCOVER WHAT TO WATCH NEXT" styleClass="eyebrow"/>
+            <Label text="For you" styleClass="section-title"/>
+            <Label fx:id="recommendationContext" styleClass="muted" wrapText="true"/>
+            <HBox spacing="18" alignment="CENTER_LEFT">
+                <Label text="Recommendation method"/>
+                <ComboBox fx:id="recommendationMethod" prefWidth="240"/>
+                <Button fx:id="refreshRecommendationsButton" text="Refresh"
+                        onAction="#refresh" styleClass="primary-button"/>
+                <Button text="Choose profile" onAction="#selectProfile"/>
+            </HBox>
+            <Label text="Choose community scores or recommendations based on users with similar ratings. Item-based and matrix-factorization methods will be connected later."
+                   styleClass="muted" wrapText="true"/>
+            <Label fx:id="recommendationStatus" wrapText="true"/>
+            <VBox fx:id="explanationPane" spacing="12" styleClass="explanation-panel"
+                  visible="false" managed="false">
+                <Label fx:id="explanationTitle" styleClass="onboarding-title" wrapText="true"/>
+                <Label fx:id="explanationSummary" wrapText="true"/>
+                <VBox fx:id="explanationFacts" spacing="8"/>
+            </VBox>
+            <FlowPane fx:id="recommendationCards" hgap="26" vgap="28"/>
+        </VBox>
+    </content>
+</ScrollPane>
