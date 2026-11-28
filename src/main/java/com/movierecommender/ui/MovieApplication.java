@@ -1,6 +1,12 @@
 package com.movierecommender.ui;
 
 import com.movierecommender.service.FakeCatalogueService;
+import com.movierecommender.service.RecommendationService;
+import com.movierecommender.service.BaselineRecommendationStrategy;
+import com.movierecommender.service.UserBasedRecommendationStrategy;
+import com.movierecommender.recommendation.similarity.CosineSimilarity;
+import com.movierecommender.recommendation.similarity.PearsonSimilarity;
+import java.util.List;
 import com.movierecommender.service.InMemoryProfileRepository;
 import com.movierecommender.service.RepositoryProfileService;
 import com.movierecommender.service.TmdbPosterService;
@@ -31,7 +37,6 @@ public final class MovieApplication extends Application {
                 "/com/movierecommender/ui/shell.fxml"
         ));
 
-        // A's JDBC repositories can replace this development store here.
         var profileStore = new InMemoryProfileRepository();
 
         var profiles = new RepositoryProfileService(
@@ -39,11 +44,20 @@ public final class MovieApplication extends Application {
                 profileStore
         );
 
+        var catalogue = new FakeCatalogueService();
+        var recommendations = new RecommendationService(catalogue, profileStore,
+                List.of(
+                        new BaselineRecommendationStrategy(10.0),
+                        new UserBasedRecommendationStrategy("User-based cosine",
+                                new CosineSimilarity(), 20, 2, 10.0),
+                        new UserBasedRecommendationStrategy("User-based Pearson",
+                                new PearsonSimilarity(), 20, 2, 10.0)));
         loader.setController(new ShellController(
-                new FakeCatalogueService(),
+                catalogue,
                 posters,
                 workers,
-                profiles
+                profiles,
+                recommendations
         ));
 
         var scene = new Scene(loader.load(), 1280, 900);
