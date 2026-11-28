@@ -4,6 +4,8 @@ import com.movierecommender.dao.RatingChange;
 import com.movierecommender.dao.RatingRepository;
 import com.movierecommender.dao.UserRepository;
 import com.movierecommender.domain.Rating;
+import com.movierecommender.data.RatingSnapshot;
+import com.movierecommender.data.RatingSnapshotLoader;
 import com.movierecommender.domain.User;
 
 import java.util.Comparator;
@@ -14,7 +16,7 @@ import java.util.Optional;
 
 /** Development implementation. Data exists for one application session. */
 public final class InMemoryProfileRepository
-        implements UserRepository, RatingRepository {
+        implements UserRepository, RatingRepository, RatingSnapshotLoader {
 
     private final Map<Integer, User> users = new LinkedHashMap<>();
 
@@ -95,5 +97,13 @@ public final class InMemoryProfileRepository
                 revision,
                 userRatings.size()
         );
+    }
+    @Override
+    public synchronized RatingSnapshot load() {
+        var observations = new java.util.ArrayList<Rating>();
+        ratings.forEach((userId, userRatings) ->
+                userRatings.forEach((movieId, stars) ->
+                        observations.add(new Rating(userId, movieId, stars))));
+        return RatingSnapshot.from(revision, observations);
     }
 }
