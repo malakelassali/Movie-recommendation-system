@@ -186,6 +186,10 @@
                        visible="false"
                        managed="false"/>
 
+            <StackPane fx:id="recommendationsPane"
+                       visible="false"
+                       managed="false"/>
+
             <VBox fx:id="placeholderPane"
                   visible="false"
                   managed="false"
