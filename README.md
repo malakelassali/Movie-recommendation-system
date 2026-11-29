@@ -10,6 +10,8 @@ Team: Aya, Malak and Douae.
 - Cosine and Pearson similarity calculations.
 - Rating averages, a popularity baseline, and RMSE/precision-at-k metrics.
 - User-based collaborative filtering with cosine or Pearson, including scoring evidence.
+- Item-based collaborative filtering with cosine or Pearson, including scoring evidence
+  and versioned neighbour pools for cache persistence.
 - Unit tests for ratings, similarity calculations, metrics and recommendations.
 
 ## User-based prediction evidence
@@ -35,6 +37,82 @@ Its final score comes from the popularity baseline, or is empty for empty
 training data. Display text and catalogue lookups belong in application services.
 The snapshot revision identifies the evidence's data version; services can
 compare it with the current database revision to detect stale results.
+
+## Item-based recommendations (B5)
+
+`ItemBasedRecommender` compares movies through their common raters. Both metrics
+use the existing `Similarity` strategies. Pearson centres each movie's ratings
+over the overlap when calculating similarity. Prediction uses full training
+movie means:
+
+```text
+prediction(u, i) = mean(i)
+    + sum(similarity(i, j) * (rating(u, j) - mean(j))) / sum(similarity(i, j))
+```
+
+Only finite, positive similarities with at least `minOverlap` common raters
+qualify. The candidate cannot be its own neighbour. Each candidate has a pool
+of up to `neighbourPoolSize` movies ordered by descending similarity, then
+ascending movie ID. Scoring selects up to `maxNeighbours` movies from that pool
+that the user has rated. `maxNeighbours` must fit within the pool size.
+The overlap threshold counts common raters, not the active user's history;
+one rated movie can support a prediction.
+
+The pool is selected before checking the user's ratings. A small pool can
+therefore have no usable support even if a similar movie outside it was rated.
+Use a larger pool when more coverage is needed. Direct and cached scoring
+apply this same policy. Recommendations exclude movies rated in the training
+snapshot, deduplicate candidates, and break equal scores by movie ID.
+Application services must also exclude any ratings saved after that snapshot.
+
+```java
+var config= new ItemSimilarityConfig(ItemSimilarityConfig.Metric.PEARSON, 100, 2);
+var direct= new ItemBasedRecommender(snapshot, config, 20, 2);
+var prediction= direct.predictWithExplanation(userId, movieId);
+var recommendations= direct.recommendWithExplanations(userId, catalogueIds, 10);
+
+var cache= new ItemSimilarityBuilder(snapshot, config).build();
+var cached= new ItemBasedRecommender(snapshot, cache, 20, 2);
+```
+
+Choose `ItemSimilarityConfig.Metric.COSINE` for the cosine variant.
+`ItemBasedPrediction` includes the user, candidate, snapshot revision, candidate
+mean, final score, unclamped score, and the actual contributing movie ratings.
+Each contribution contains its movie ID, overlap, similarity, user's rating,
+full training movie mean, and signed weighted deviation. Keep zero and negative
+deviations when reconstructing the score; display text and title lookups belong
+in application services. Final scores are clamped to 1 through 5.
+
+Fallbacks distinguish empty training data, an unknown user, an unknown movie,
+no eligible neighbours, and no rated support within the pool. They use the
+same smoothed `PopularityBaseline` as user-based filtering and carry no
+collaborative contributions or unclamped score. Empty training data has no score.
+
+### Neighbour handoff to A
+
+`ItemSimilarityBuilder` and `ItemSimilarityCache` implement `ItemNeighbourSource`,
+so the same engine scores directly calculated and cached pools. The builder
+compares each movie pair once when building a full version and keeps bounded
+top pools. There is no JDBC or JavaFX dependency in this path.
+
+Persist `cache.rows()` as directed `ItemNeighbour` records: `movieId`,
+`neighbourId`, `similarity`, and `overlap`. The version metadata is
+`cache.snapshotRevision()`, `cache.config().metric().name()`, and
+`cache.config().fingerprint()`. The SHA-256 fingerprint includes the metric,
+pool size, minimum overlap, positive-neighbour policy, and scoring version.
+The scoring limit and fallback smoothing do not change the cached rows.
+Keep the full configuration with the version so it can be reconstructed.
+
+Load a complete version matching the requested configuration fingerprint, then
+restore it with `new ItemSimilarityCache(revision, config, rows)`. Restoration
+copies and sorts the rows and rejects duplicates, invalid overlap, and oversized
+pools. The engine rejects a neighbour source from a different snapshot revision.
+Revision IDs must identify the same training data; do not reuse them for different
+evaluation splits. A owns SQL, refresh scheduling, and atomic version activation.
+
+Evaluation should construct a fresh builder from the experiment's training-only
+snapshot, bypassing the live database cache. Held-out ratings must not contribute
+to similarities, means, or neighbour selection.
 
 ## Run tests
 
