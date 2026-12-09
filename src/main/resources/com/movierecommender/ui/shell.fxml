@@ -1,49 +1,209 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
-<BorderPane xmlns:fx="http://javafx.com/fxml/1" styleClass="app-shell">
+
+<BorderPane xmlns:fx="http://javafx.com/fxml/1"
+            styleClass="app-shell">
+
     <fx:define>
         <ToggleGroup fx:id="navigation"/>
     </fx:define>
-    <left>
-        <VBox spacing="10" prefWidth="210" styleClass="sidebar">
-            <padding><Insets top="30" right="18" bottom="24" left="18"/></padding>
-            <Label text="MOVIE ROOM" styleClass="brand"/>
-            <Label text="Discover your next watch" styleClass="tagline" wrapText="true"/>
-            <Region prefHeight="25"/>
-            <ToggleButton id="navCatalogue" text="Catalogue" userData="Catalogue" selected="true" toggleGroup="$navigation" maxWidth="Infinity"/>
-            <ToggleButton id="navProfiles" text="Profiles" userData="Profiles" toggleGroup="$navigation" maxWidth="Infinity"/>
-            <ToggleButton id="navRecommendations" text="Recommendations" userData="Recommendations" toggleGroup="$navigation" maxWidth="Infinity"/>
-            <ToggleButton id="navTraining" text="Training" userData="Training" toggleGroup="$navigation" maxWidth="Infinity"/>
-            <ToggleButton id="navEvaluation" text="Evaluation" userData="Evaluation" toggleGroup="$navigation" maxWidth="Infinity"/>
-            <Region VBox.vgrow="ALWAYS"/>
-            <Label text="Development preview · sample data" styleClass="tagline" wrapText="true"/>
-        </VBox>
-    </left>
+
+    <top>
+        <HBox alignment="CENTER_LEFT"
+              spacing="20"
+              styleClass="header">
+
+            <Label text="MOVIE ROOM"
+                   styleClass="brand"/>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <ToggleButton id="navCatalogue"
+                          text="Discover"
+                          userData="Catalogue"
+                          selected="true"
+                          toggleGroup="$navigation"/>
+
+            <ToggleButton id="navRecommendations"
+                          text="For you"
+                          userData="Recommendations"
+                          toggleGroup="$navigation"/>
+
+            <ToggleButton id="navProfiles"
+                          text="Profiles"
+                          userData="Profiles"
+                          toggleGroup="$navigation"/>
+
+            <ToggleButton id="navTraining"
+                          text="Training"
+                          userData="Training"
+                          toggleGroup="$navigation"/>
+
+            <ToggleButton id="navEvaluation"
+                          text="Evaluation"
+                          userData="Evaluation"
+                          toggleGroup="$navigation"/>
+
+            <Label fx:id="activeProfileLabel"
+                   text="No profile selected"
+                   maxWidth="140"
+                   styleClass="active-profile"/>
+        </HBox>
+    </top>
+
     <center>
-        <VBox spacing="20">
-            <padding><Insets top="32" right="30" bottom="24" left="30"/></padding>
-            <Label fx:id="pageTitle" styleClass="page-title"/>
-            <Label fx:id="pageDescription" styleClass="description" wrapText="true"/>
-            <VBox fx:id="cataloguePane" spacing="18" VBox.vgrow="ALWAYS">
-                <HBox spacing="12">
-                    <TextField fx:id="searchField" promptText="Search movies" HBox.hgrow="ALWAYS"/>
-                    <ComboBox fx:id="genreFilter" prefWidth="170" accessibleText="Filter by genre"/>
-                </HBox>
-                <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
-                    <content><FlowPane fx:id="movieCards" hgap="16" vgap="16"/></content>
-                </ScrollPane>
-                <HBox spacing="12" alignment="CENTER_LEFT">
-                    <Label fx:id="catalogueStatus" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                    <Button fx:id="previousButton" text="Previous" onAction="#previousPage"/>
-                    <Button fx:id="nextButton" text="Next" onAction="#nextPage"/>
-                </HBox>
+        <StackPane>
+
+            <ScrollPane fx:id="cataloguePane"
+                        fitToWidth="true"
+                        hbarPolicy="NEVER">
+
+                <content>
+                    <VBox spacing="24">
+
+                        <StackPane fx:id="hero"
+                                   minHeight="350"
+                                   prefHeight="350"
+                                   maxHeight="350"
+                                   styleClass="hero">
+
+                            <ImageView fx:id="heroImage"
+                                       mouseTransparent="true"/>
+
+                            <Region styleClass="hero-shade"
+                                    mouseTransparent="true"/>
+
+                            <VBox spacing="14"
+                                  alignment="CENTER_LEFT"
+                                  StackPane.alignment="CENTER_LEFT">
+
+                                <padding>
+                                    <Insets top="30"
+                                            right="40"
+                                            bottom="30"
+                                            left="40"/>
+                                </padding>
+
+                                <Label text="IN THE SPOTLIGHT"
+                                       styleClass="eyebrow"/>
+
+                                <Label fx:id="heroTitle"
+                                       text="Discover your next favourite."
+                                       styleClass="hero-title"
+                                       wrapText="true"
+                                       maxWidth="650"/>
+
+                                <Label fx:id="heroGenres"
+                                       styleClass="hero-meta"/>
+
+                                <Label fx:id="heroOverview"
+                                       text="Loading catalogue…"
+                                       styleClass="hero-overview"
+                                       wrapText="true"
+                                       maxWidth="520"
+                                       maxHeight="78"/>
+
+                                <Button fx:id="detailsButton"
+                                        text="Movie details"
+                                        styleClass="primary-button"
+                                        onAction="#showFeaturedDetails"
+                                        disable="true"/>
+                            </VBox>
+                        </StackPane>
+
+                        <VBox spacing="20"
+                              styleClass="library">
+
+                            <HBox spacing="20"
+                                  alignment="CENTER_LEFT">
+
+                                <VBox spacing="7"
+                                      HBox.hgrow="ALWAYS">
+
+                                    <Label text="EXPLORE THE COLLECTION"
+                                           styleClass="eyebrow"/>
+
+                                    <Label text="Find something worth watching."
+                                           styleClass="section-title"/>
+                                </VBox>
+
+                                <TextField fx:id="searchField"
+                                           promptText="Search movies"
+                                           prefWidth="210"
+                                           maxWidth="210"/>
+
+                                <ComboBox fx:id="genreFilter"
+                                          prefWidth="165"
+                                          accessibleText="Filter by genre"/>
+                            </HBox>
+
+                            <FlowPane fx:id="movieCards"
+                                      hgap="22"
+                                      vgap="24"/>
+
+                            <HBox alignment="CENTER_LEFT"
+                                  spacing="12">
+
+                                <Label fx:id="catalogueStatus"
+                                       maxWidth="Infinity"
+                                       HBox.hgrow="ALWAYS"
+                                       styleClass="muted"/>
+
+                                <Button text="Refresh"
+                                        onAction="#retrySearch"/>
+
+                                <Button fx:id="previousButton"
+                                        text="Previous"
+                                        onAction="#previousPage"/>
+
+                                <Button fx:id="nextButton"
+                                        text="Next"
+                                        onAction="#nextPage"/>
+                            </HBox>
+
+                            <Label fx:id="imageStatus"
+                                   wrapText="true"
+                                   styleClass="muted"/>
+
+                            <Separator/>
+
+                            <Label text="Movie images and metadata from TMDB."
+                                   styleClass="muted"/>
+
+                            <Label text="This product uses the TMDB API but is not endorsed or certified by TMDB."
+                                   wrapText="true"
+                                   styleClass="muted"/>
+                        </VBox>
+                    </VBox>
+                </content>
+            </ScrollPane>
+
+            <StackPane fx:id="profilesPane"
+                       visible="false"
+                       managed="false"/>
+
+            <StackPane fx:id="recommendationsPane"
+                       visible="false"
+                       managed="false"/>
+
+            <VBox fx:id="placeholderPane"
+                  visible="false"
+                  managed="false"
+                  spacing="20"
+                  styleClass="library">
+
+                <Label fx:id="pageTitle"
+                       styleClass="section-title"/>
+
+                <Label fx:id="pageDescription"
+                       wrapText="true"
+                       styleClass="muted"/>
             </VBox>
-            <VBox fx:id="placeholderPane" spacing="12" visible="false" managed="false" styleClass="placeholder">
-                <Label text="Screen ready for the next step" styleClass="movie-title"/>
-                <Label text="Use the navigation to explore the application skeleton." wrapText="true"/>
-            </VBox>
-        </VBox>
+
+        </StackPane>
     </center>
 </BorderPane>

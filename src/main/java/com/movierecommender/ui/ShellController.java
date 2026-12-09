@@ -1,79 +1,228 @@
 package com.movierecommender.ui;
 
+import com.movierecommender.dao.RatingChange;
 import com.movierecommender.domain.Movie;
 import com.movierecommender.service.CatalogueService;
+import com.movierecommender.service.MovieMedia;
+import com.movierecommender.service.ProfileService;
+import com.movierecommender.service.RecommendationService;
+import com.movierecommender.service.TmdbPosterService;
+
+import java.io.IOException;
+import java.net.URI;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
-import javafx.scene.control.Toggle;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.VBox;
+import javafx.fxml.FXMLLoader;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
+import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.*;
+import javafx.util.Duration;
 
 public final class ShellController {
-    private static final int PAGE_SIZE = 8;
+    private static final int PAGE_SIZE = 6;
+
     private final CatalogueService catalogue;
+    private final TmdbPosterService posters;
+    private final Executor workers;
+    private final ProfileService profiles;
+    private final RecommendationService recommendations;
+    private RecommendationsController recommendationsController;
+    @FXML private StackPane recommendationsPane;
+
+    private final ProfileSession session = new ProfileSession();
+
+    private final Map<Movie, CompletableFuture<Optional<MovieMedia>>>
+            mediaCache = new LinkedHashMap<>();
+
+    private final Map<String, Image> imageCache =
+            new LinkedHashMap<>();
+
+    private final PauseTransition searchDelay =
+            new PauseTransition(Duration.millis(250));
+
     private int offset;
+    private long requestVersion;
+    private Movie featured;
+
+    @FXML private StackPane profilesPane;
+    @FXML private Label activeProfileLabel;
     @FXML private ToggleGroup navigation;
+    @FXML private ScrollPane cataloguePane;
+    @FXML private VBox placeholderPane;
     @FXML private Label pageTitle;
     @FXML private Label pageDescription;
-    @FXML private VBox cataloguePane;
-    @FXML private VBox placeholderPane;
     @FXML private TextField searchField;
     @FXML private ComboBox<String> genreFilter;
     @FXML private FlowPane movieCards;
     @FXML private Label catalogueStatus;
     @FXML private Button previousButton;
     @FXML private Button nextButton;
+    @FXML private StackPane hero;
+    @FXML private ImageView heroImage;
+    @FXML private Label heroTitle;
+    @FXML private Label heroGenres;
+    @FXML private Label heroOverview;
+    @FXML private Label imageStatus;
+    @FXML private Button detailsButton;
 
-    public ShellController(CatalogueService catalogue) {
+    public ShellController(
+            CatalogueService catalogue,
+            TmdbPosterService posters,
+            Executor workers,
+            ProfileService profiles,
+            RecommendationService recommendations
+    ) {
         this.catalogue = catalogue;
+        this.posters = posters;
+        this.workers = workers;
+        this.profiles = profiles;
+        this.recommendations = recommendations;
     }
 
     @FXML
     private void initialize() {
-        genreFilter.getItems().add("All genres");
-        genreFilter.getItems().addAll(catalogue.genres());
-        genreFilter.getSelectionModel().selectFirst();
-        navigation.selectedToggleProperty().addListener((observable, previous, selected) -> {
-            if (selected == null) {
-                navigation.selectToggle(previous);
-                return;
-            }
-            showScreen(selected);
-        });
-        searchField.textProperty().addListener((observable, previous, value) -> resetSearch());
-        genreFilter.valueProperty().addListener((observable, previous, value) -> resetSearch());
-        showScreen(navigation.getSelectedToggle());
-    }
-
-    private void showScreen(Toggle selected) {
-        String name = selected.getUserData().toString();
-        pageTitle.setText(name);
-        boolean browsing = name.equals("Catalogue");
-        cataloguePane.setVisible(browsing);
-        cataloguePane.setManaged(browsing);
-        placeholderPane.setVisible(!browsing);
-        placeholderPane.setManaged(!browsing);
-        pageDescription.setText(switch (name) {
-            case "Catalogue" -> "Explore the sample movie collection.";
-            case "Profiles" -> "Create and select profiles here in the next development step.";
-            case "Recommendations" -> "Personalized picks and recommendation explanations will appear here.";
-            case "Training" -> "Model settings, training progress and loss charts will appear here.";
-            case "Evaluation" -> "Algorithm comparisons and evaluation results will appear here.";
-            default -> throw new IllegalArgumentException("Unknown screen " + name);
-        });
-        if (browsing) {
-            refreshCatalogue();
+        var recommendationLoader = new FXMLLoader(getClass().getResource(
+                "/com/movierecommender/ui/recommendations.fxml"));
+        recommendationsController = new RecommendationsController(
+                recommendations, session, workers, this::openDetails,
+                () -> navigation.getToggles().stream()
+                        .filter(toggle -> toggle.getUserData().equals("Profiles"))
+                        .findFirst().ifPresent(navigation::selectToggle),
+                this::mediaFor);
+        recommendationLoader.setController(recommendationsController);
+        try {
+            recommendationsPane.getChildren().setAll((Node) recommendationLoader.load());
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not load recommendations", error);
         }
-    }
+        var profileLoader = new FXMLLoader(getClass().getResource(
+                "/com/movierecommender/ui/profiles.fxml"
+        ));
 
-    private void resetSearch() {
-        offset = 0;
+        profileLoader.setController(new ProfilesController(
+                profiles,
+                catalogue,
+                session,
+                workers
+        ));
+
+        try {
+            profilesPane.getChildren().setAll(
+                    (Node) profileLoader.load()
+            );
+        } catch (IOException error) {
+            throw new IllegalStateException(
+                    "Could not load the Profiles screen",
+                    error
+            );
+        }
+
+        session.activeUserProperty().addListener(
+                (observable, previous, user) ->
+                        activeProfileLabel.setText(user == null
+                                ? "No profile selected"
+                                : user.displayName())
+        );
+
+        heroImage.fitWidthProperty().bind(hero.widthProperty());
+        heroImage.fitHeightProperty().bind(hero.heightProperty());
+
+        genreFilter.getItems().add("All genres");
+        genreFilter.getSelectionModel().selectFirst();
+
+        imageStatus.setText(posters == null
+                ? "Set TMDB_READ_TOKEN in the launch terminal to enable real images."
+                : "Sample catalogue · Images from TMDB");
+
+        navigation.selectedToggleProperty().addListener(
+                (observable, previous, selected) -> {
+                    if (selected == null) {
+                        navigation.selectToggle(previous);
+                        return;
+                    }
+
+                    boolean browsing =
+                            selected.getUserData().equals("Catalogue");
+
+                    boolean selectingProfile =
+                            selected.getUserData().equals("Profiles");
+
+                    boolean recommending =
+                            selected.getUserData().equals("Recommendations");
+                    recommendationsPane.setVisible(recommending);
+                    recommendationsPane.setManaged(recommending);
+                    recommendationsController.setActive(recommending);
+
+                    cataloguePane.setVisible(browsing);
+                    cataloguePane.setManaged(browsing);
+
+                    profilesPane.setVisible(selectingProfile);
+                    profilesPane.setManaged(selectingProfile);
+
+                    placeholderPane.setVisible(
+                            !browsing && !selectingProfile && !recommending
+                    );
+
+                    placeholderPane.setManaged(
+                            !browsing && !selectingProfile && !recommending
+                    );
+
+                    pageTitle.setText(
+                            selected.getUserData().toString()
+                    );
+
+                    pageDescription.setText(
+                            "This workflow will be connected in a later task."
+                    );
+                }
+        );
+
+        searchDelay.setOnFinished(
+                event -> refreshCatalogue()
+        );
+
+        searchField.textProperty().addListener(
+                (observable, previous, value) -> {
+                    offset = 0;
+                    requestVersion++;
+
+                    previousButton.setDisable(true);
+                    nextButton.setDisable(true);
+
+                    searchDelay.playFromStart();
+                }
+        );
+
+        genreFilter.valueProperty().addListener(
+                (observable, previous, value) -> {
+                    searchDelay.stop();
+                    offset = 0;
+                    refreshCatalogue();
+                }
+        );
+
+        CompletableFuture.supplyAsync(
+                catalogue::genres,
+                workers
+        ).whenComplete((genres, error) -> Platform.runLater(() -> {
+            if (error == null) {
+                genreFilter.getItems().addAll(genres);
+            }
+        }));
+
         refreshCatalogue();
     }
 
@@ -89,33 +238,403 @@ public final class ShellController {
         refreshCatalogue();
     }
 
-    private void refreshCatalogue() {
-        String genre = genreFilter.getSelectionModel().getSelectedIndex() <= 0
-                ? "" : genreFilter.getValue();
-        List<Movie> results = catalogue.search(searchField.getText(), genre, offset, PAGE_SIZE + 1);
-        List<Movie> page = results.stream().limit(PAGE_SIZE).toList();
-        movieCards.getChildren().setAll(page.stream().map(this::movieCard).toList());
-        previousButton.setDisable(offset == 0);
-        nextButton.setDisable(results.size() <= PAGE_SIZE);
-        catalogueStatus.setText(page.isEmpty() ? "No movies match your search."
-                : "Showing " + (offset + 1) + "–" + (offset + page.size()) + " · Sample catalogue");
+    @FXML
+    private void retrySearch() {
+        refreshCatalogue();
     }
 
-    private VBox movieCard(Movie movie) {
-        var year = new Label(movie.releaseYear().isPresent()
-                ? Integer.toString(movie.releaseYear().getAsInt()) : "Year unavailable");
-        year.getStyleClass().add("movie-year");
+    private void refreshCatalogue() {
+        long version = ++requestVersion;
+
+        String query = searchField.getText();
+
+        String genre =
+                genreFilter.getSelectionModel().getSelectedIndex() <= 0
+                        ? ""
+                        : genreFilter.getValue();
+
+        int requestedOffset = offset;
+
+        previousButton.setDisable(true);
+        nextButton.setDisable(true);
+
+        movieCards.getChildren().clear();
+        catalogueStatus.setText("Loading movies…");
+
+        CompletableFuture.supplyAsync(
+                () -> catalogue.search(
+                        query,
+                        genre,
+                        requestedOffset,
+                        PAGE_SIZE + 1
+                ),
+                workers
+        ).whenComplete((results, error) -> Platform.runLater(() -> {
+            // Ignore a response if a newer search has already started.
+            if (version != requestVersion) {
+                return;
+            }
+
+            if (error != null) {
+                catalogueStatus.setText(
+                        "Could not load movies. Use Refresh to retry."
+                );
+                return;
+            }
+
+            List<Movie> page = results.stream()
+                    .limit(PAGE_SIZE)
+                    .toList();
+
+            movieCards.getChildren().setAll(
+                    page.stream()
+                            .map(this::movieCard)
+                            .toList()
+            );
+
+            previousButton.setDisable(offset == 0);
+            nextButton.setDisable(results.size() <= PAGE_SIZE);
+
+            catalogueStatus.setText(page.isEmpty()
+                    ? "No movies match. Try another title or genre."
+                    : "Showing " + (offset + 1)
+                    + "–" + (offset + page.size()));
+
+            if (featured == null && !page.isEmpty()) {
+                feature(page.getFirst());
+            }
+        }));
+    }
+
+    private Button movieCard(Movie movie) {
+        var poster = new ImageView();
+        poster.setFitWidth(168);
+        poster.setFitHeight(242);
+
+        var status = new Label("Loading poster…");
+        status.getStyleClass().add("poster-status");
+
+        var artwork = new StackPane(poster, status);
+        artwork.getStyleClass().add("poster-frame");
+        artwork.setMinSize(168, 242);
+        artwork.setMaxSize(168, 242);
+
         var title = new Label(movie.title());
-        title.getStyleClass().add("movie-title");
         title.setWrapText(true);
-        var genres = new Label(String.join(" · ", movie.genres()));
+        title.setMaxWidth(168);
+        title.getStyleClass().add("movie-title");
+
+        var genres = new Label(
+                year(movie) + " · "
+                        + String.join(" / ", movie.genres())
+        );
+
         genres.setWrapText(true);
-        genres.getStyleClass().add("movie-genres");
-        var card = new VBox(10, year, title, genres);
-        card.setPadding(new Insets(18));
-        card.setPrefWidth(240);
-        card.setMinHeight(140);
-        card.getStyleClass().add("movie-card");
-        return card;
+        genres.setMaxWidth(168);
+        genres.getStyleClass().add("movie-meta");
+
+        var button = new Button();
+
+        button.setGraphic(
+                new VBox(9, artwork, title, genres)
+        );
+
+        button.getStyleClass().add("movie-card");
+
+        button.setAccessibleText(
+                "Show details for " + movie.title()
+        );
+
+        button.setOnAction(event -> {
+            feature(movie);
+            openDetails(movie);
+        });
+
+        mediaFor(movie).whenComplete(
+                (media, error) -> Platform.runLater(() -> {
+                    if (error != null) {
+                        status.setText(
+                                "Image service unavailable"
+                        );
+                    } else if (media.isPresent()
+                            && media.get().posterUrl().isPresent()) {
+                        displayImage(
+                                poster,
+                                status,
+                                media.get().posterUrl().get()
+                        );
+                    } else {
+                        status.setText("Poster unavailable");
+                    }
+                })
+        );
+
+        return button;
+    }
+
+    private CompletableFuture<Optional<MovieMedia>> mediaFor(
+            Movie movie
+    ) {
+        if (posters == null) {
+            return CompletableFuture.completedFuture(
+                    Optional.empty()
+            );
+        }
+
+        var existing = mediaCache.get(movie);
+
+        if (existing != null) {
+            return existing;
+        }
+
+        var request = posters.find(movie);
+        mediaCache.put(movie, request);
+
+        if (mediaCache.size() > 100) {
+            mediaCache.remove(
+                    mediaCache.keySet().iterator().next()
+            );
+        }
+
+        request.whenComplete((media, error) -> {
+            if (error != null) {
+                Platform.runLater(
+                        () -> mediaCache.remove(movie, request)
+                );
+            }
+        });
+
+        return request;
+    }
+
+    private void feature(Movie movie) {
+        featured = movie;
+
+        detailsButton.setDisable(false);
+
+        heroTitle.setText(movie.title());
+
+        heroGenres.setText(
+                year(movie) + " · "
+                        + String.join(" · ", movie.genres())
+        );
+
+        heroOverview.setText("Loading movie information…");
+        heroImage.setImage(null);
+
+        mediaFor(movie).whenComplete(
+                (media, error) -> Platform.runLater(() -> {
+                    // A previous selection must not replace the latest one.
+                    if (!movie.equals(featured)) {
+                        return;
+                    }
+
+                    if (error != null || media.isEmpty()) {
+                        heroOverview.setText(error == null
+                                ? "Movie details are available from the catalogue. TMDB images are unavailable."
+                                : "TMDB is unavailable. You can continue browsing.");
+                        return;
+                    }
+
+                    MovieMedia details = media.get();
+
+                    heroOverview.setText(
+                            details.overview().isBlank()
+                                    ? "No synopsis is available."
+                                    : details.overview()
+                    );
+
+                    details.backdropUrl().ifPresent(
+                            url -> displayImage(
+                                    heroImage,
+                                    null,
+                                    url
+                            )
+                    );
+                })
+        );
+    }
+
+    @FXML
+    private void showFeaturedDetails() {
+        if (featured != null) {
+            openDetails(featured);
+        }
+    }
+
+    private void openDetails(Movie movie) {
+        var description = new Label("Loading synopsis…");
+        description.setWrapText(true);
+        description.setMaxWidth(500);
+
+        var genres = new Label(
+                year(movie) + " · "
+                        + String.join(" · ", movie.genres())
+        );
+
+        genres.setWrapText(true);
+
+        var body = new VBox(18, genres, description);
+
+        var user = session.activeUser();
+        MovieRatingEditor ratingEditor = null;
+
+        if (user == null) {
+            var prompt = new Label(
+                    "Select a profile on the Profiles screen to rate this movie."
+            );
+
+            prompt.setWrapText(true);
+            body.getChildren().add(prompt);
+        } else {
+            var ratingLabel = new Label(
+                    "Your rating · " + user.displayName()
+            );
+
+            ratingEditor = new MovieRatingEditor(
+                    movie,
+                    user,
+                    profiles,
+                    workers,
+                    session::ratingSaved
+            );
+
+            body.getChildren().addAll(
+                    ratingLabel,
+                    ratingEditor
+            );
+        }
+
+        var dialog = new Dialog<Void>();
+
+        dialog.initOwner(hero.getScene().getWindow());
+        dialog.setTitle("Movie details");
+        dialog.setHeaderText(movie.title());
+
+        dialog.getDialogPane().setContent(body);
+
+        dialog.getDialogPane().getButtonTypes().add(
+                ButtonType.CLOSE
+        );
+
+        dialog.getDialogPane().getStylesheets().add(
+                getClass().getResource(
+                        "/com/movierecommender/ui/application.css"
+                ).toExternalForm()
+        );
+
+        if (ratingEditor != null) {
+            MovieRatingEditor editor = ratingEditor;
+
+            ChangeListener<RatingChange> listener =
+                    (observable, previous, change) ->
+                            editor.applySavedRating(change);
+
+            session.lastSaveProperty().addListener(listener);
+
+            dialog.setOnHidden(event ->
+                    session.lastSaveProperty()
+                            .removeListener(listener)
+            );
+        }
+
+        dialog.show();
+
+        mediaFor(movie).whenComplete(
+                (media, error) -> Platform.runLater(() -> {
+                    if (!dialog.isShowing()) {
+                        return;
+                    }
+
+                    description.setText(error != null
+                            ? "Movie information could not be loaded."
+                            : media.map(MovieMedia::overview)
+                            .filter(text -> !text.isBlank())
+                            .orElse(
+                                    "No synopsis is available for this movie."
+                            ));
+                })
+        );
+    }
+
+    private void displayImage(
+            ImageView view,
+            Label status,
+            URI uri
+    ) {
+        String url = uri.toString();
+
+        Image image = imageCache.computeIfAbsent(
+                url,
+                key -> new Image(key, true)
+        );
+
+        if (imageCache.size() > 40) {
+            imageCache.remove(
+                    imageCache.keySet().iterator().next()
+            );
+        }
+
+        view.setImage(image);
+        view.setPreserveRatio(false);
+
+        view.viewportProperty().unbind();
+
+        // Crop to fill the available space without stretching the image.
+        view.viewportProperty().bind(
+                Bindings.createObjectBinding(() -> {
+                            double width = image.getWidth();
+                            double height = image.getHeight();
+
+                            if (width <= 0
+                                    || height <= 0
+                                    || view.getFitHeight() <= 0
+                                    || view.getFitWidth() <= 0) {
+                                return null;
+                            }
+
+                            double ratio =
+                                    view.getFitWidth() / view.getFitHeight();
+
+                            double cropWidth =
+                                    Math.min(width, height * ratio);
+
+                            double cropHeight = cropWidth / ratio;
+
+                            return new Rectangle2D(
+                                    (width - cropWidth) / 2,
+                                    (height - cropHeight) / 2,
+                                    cropWidth,
+                                    cropHeight
+                            );
+                        },
+                        image.widthProperty(),
+                        image.heightProperty(),
+                        view.fitWidthProperty(),
+                        view.fitHeightProperty()
+                )
+        );
+
+        if (status != null) {
+            status.textProperty().bind(
+                    Bindings.when(image.errorProperty())
+                            .then("Image unavailable")
+                            .otherwise("Loading poster…")
+            );
+
+            status.visibleProperty().bind(
+                    image.progressProperty()
+                            .lessThan(1)
+                            .or(image.errorProperty())
+            );
+        }
+    }
+
+    private static String year(Movie movie) {
+        return movie.releaseYear().isPresent()
+                ? Integer.toString(
+                movie.releaseYear().getAsInt()
+        )
+                : "Year unknown";
     }
 }

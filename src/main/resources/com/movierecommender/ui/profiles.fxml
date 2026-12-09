@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane xmlns:fx="http://javafx.com/fxml/1"
+            fitToWidth="true"
+            hbarPolicy="NEVER">
+
+    <content>
+        <VBox spacing="22" styleClass="library">
+
+            <Label text="YOUR MOVIE PROFILE"
+                   styleClass="eyebrow"/>
+
+            <Label text="A few ratings. Better discoveries."
+                   styleClass="section-title"/>
+
+            <HBox spacing="18" alignment="CENTER_LEFT">
+
+                <VBox spacing="8">
+                    <Label text="Select a profile"/>
+
+                    <ComboBox fx:id="profilePicker"
+                              prefWidth="260"
+                              promptText="Choose a profile"/>
+                </VBox>
+
+                <VBox spacing="8">
+                    <Label text="Create a profile"/>
+
+                    <HBox spacing="10">
+                        <TextField fx:id="profileName"
+                                   promptText="Display name"
+                                   onAction="#createProfile"
+                                   prefWidth="220"/>
+
+                        <Button fx:id="createProfileButton"
+                                text="Create profile"
+                                styleClass="primary-button"
+                                onAction="#createProfile"/>
+                    </HBox>
+                </VBox>
+
+                <Button text="Reload profiles"
+                        onAction="#reloadProfiles"/>
+            </HBox>
+
+            <Label fx:id="profileMessage"
+                   styleClass="muted"
+                   wrapText="true"/>
+
+            <Separator/>
+
+            <Label fx:id="progressLabel"
+                   styleClass="onboarding-title"
+                   wrapText="true"/>
+
+            <ProgressBar fx:id="onboardingProgress"
+                         progress="0"
+                         maxWidth="560"
+                         accessibleText="Progress toward rating ten movies"/>
+
+            <HBox spacing="16" alignment="CENTER_LEFT">
+                <Label fx:id="catalogueMessage"
+                       HBox.hgrow="ALWAYS"
+                       maxWidth="Infinity"
+                       wrapText="true"
+                       styleClass="muted"/>
+
+                <Button text="Reload movies"
+                        onAction="#reloadCandidates"/>
+            </HBox>
+
+            <FlowPane fx:id="onboardingCards"
+                      hgap="20"
+                      vgap="20"/>
+        </VBox>
+    </content>
+</ScrollPane>
