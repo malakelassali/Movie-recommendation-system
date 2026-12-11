@@ -47,6 +47,16 @@ public final class MatrixFactorizationRecommender {
         return fit(training, List.of(), config, stats -> {}, () -> false);
     }
 
+    /** Recreate the starting model when validation chooses no training. */
+    public static MatrixFactorizationRecommender initialize(RatingSnapshot training, TrainingConfig config) {
+        Objects.requireNonNull(training, "Training snapshot must not be null");
+        Objects.requireNonNull(config, "Training configuration must not be null");
+        Map<Integer, Integer> users= indices(training.userIds());
+        Map<Integer, Integer> movies= indices(training.movieIds());
+        Parameters initial= Parameters.initialize(users.size(), movies.size(), config.factors(), new Random(config.seed()));
+        return new MatrixFactorizationRecommender(training, config, users, movies, initial, 0, 0, false);
+    }
+
     /**
      * The callback runs synchronously after each completed epoch. Cancellation returns
      * the best completed model, discarding partial updates, and preserves interrupt status.
