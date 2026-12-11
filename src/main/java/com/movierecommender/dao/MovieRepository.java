@@ -6,6 +6,7 @@ import com.movierecommender.domain.Movie;
 import java.util.Optional;
 import java.util.Set;
 
+// Repository: keep movie storage out of the screens.
 public interface MovieRepository {
     /**
      * Title match is a case-insensitive "contains"; blank or null means no title filter.

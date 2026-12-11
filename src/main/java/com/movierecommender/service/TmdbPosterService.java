@@ -28,6 +28,7 @@ public final class TmdbPosterService implements AutoCloseable {
 
     private final String token;
 
+    // Builder: configure the shared HTTP client.
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(8))
             .build();

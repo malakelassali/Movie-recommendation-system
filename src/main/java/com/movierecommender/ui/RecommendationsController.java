@@ -22,6 +22,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 
+// MVC controller: show recommendations and explanations.
 public final class RecommendationsController {
     private final RecommendationService recommendations;
     private final ProfileSession session;
@@ -60,6 +61,7 @@ public final class RecommendationsController {
         recommendationMethod.getItems().setAll(recommendations.availableMethods());
         recommendationMethod.getSelectionModel().selectFirst();
         recommendationMethod.valueProperty().addListener((observable, previous, selected) -> refresh());
+        // Observer: refresh when the shared profile changes.
         session.activeUserProperty().addListener((observable, previous, user) -> refresh());
         // Community scores can change after any profile saves a rating.
         session.lastSaveProperty().addListener((observable, previous, saved) -> refresh());

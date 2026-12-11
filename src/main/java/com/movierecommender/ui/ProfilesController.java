@@ -21,6 +21,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
+// MVC controller: handle profiles and first ratings.
 public final class ProfilesController {
     private final ProfileService profiles;
     private final CatalogueService catalogue;
@@ -61,6 +62,7 @@ public final class ProfilesController {
 
     @FXML
     private void initialize() {
+        // Adapter: show a User as profile text.
         profilePicker.setConverter(new StringConverter<>() {
             @Override
             public String toString(User user) {
@@ -89,6 +91,7 @@ public final class ProfilesController {
                 }
         );
 
+        // Observer: react to profile changes.
         session.activeUserProperty().addListener(
                 (observable, previous, user) -> selectProfile(user)
         );

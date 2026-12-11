@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /** Development implementation. Data exists for one application session. */
+// Repository: store profiles and ratings in memory.
 public final class InMemoryProfileRepository
         implements UserRepository, RatingRepository, RatingSnapshotLoader {
 

@@ -10,10 +10,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+// Service layer: apply profile and rating rules.
 public final class RepositoryProfileService implements ProfileService {
     private final UserRepository users;
     private final RatingRepository ratings;
 
+    // Dependency injection: receive the repositories.
     public RepositoryProfileService(
             UserRepository users,
             RatingRepository ratings

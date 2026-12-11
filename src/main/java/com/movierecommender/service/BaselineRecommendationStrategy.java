@@ -10,6 +10,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** Community baseline scores and evidence use the same rating snapshot. */
+// Adapter: turn baseline scores into screen results.
 public final class BaselineRecommendationStrategy implements RecommendationStrategy {
     private final double smoothing;
 

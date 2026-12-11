@@ -53,6 +53,7 @@ public final class RatingSnapshot {
         movieMeans= calculateMeans(byMovie);
     }
 
+    // Static factory: create a validated snapshot.
     public static RatingSnapshot from(long revision, Collection<Rating> observations) {
         return new RatingSnapshot(revision, observations);
     }

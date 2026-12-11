@@ -16,6 +16,7 @@ public final class RecommendationService {
     private final RatingSnapshotLoader snapshots;
     private final Map<String, RecommendationStrategy> strategies;
 
+    // Dependency injection: receive services and methods.
     public RecommendationService(CatalogueService catalogue, RatingSnapshotLoader snapshots,
                                  List<RecommendationStrategy> methods) {
         this.catalogue = Objects.requireNonNull(catalogue);

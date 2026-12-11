@@ -10,6 +10,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 
 /** Shared FX-thread state retained when navigating between screens. */
+// Observer: screens listen for profile and rating changes.
 public final class ProfileSession {
     private final ReadOnlyObjectWrapper<User> activeUser =
             new ReadOnlyObjectWrapper<>();

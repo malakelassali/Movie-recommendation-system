@@ -37,6 +37,7 @@ public final class MovieApplication extends Application {
                 "/com/movierecommender/ui/shell.fxml"
         ));
 
+        // Dependency injection: wire services into controllers.
         var profileStore = new InMemoryProfileRepository();
 
         var profiles = new RepositoryProfileService(

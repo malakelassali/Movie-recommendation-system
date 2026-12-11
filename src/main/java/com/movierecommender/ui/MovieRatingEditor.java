@@ -32,6 +32,7 @@ public final class MovieRatingEditor extends VBox {
     private final User user;
     private final ProfileService profiles;
     private final Executor workers;
+    // Callback: notify the screen after a save.
     private final Consumer<RatingChange> onSaved;
 
     private long loadVersion;

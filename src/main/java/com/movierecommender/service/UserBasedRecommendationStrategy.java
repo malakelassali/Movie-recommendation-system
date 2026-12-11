@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+// Adapter: turn user-based predictions into screen results.
 public final class UserBasedRecommendationStrategy implements RecommendationStrategy {
     private final String name;
     private final Similarity similarity;

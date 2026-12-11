@@ -31,6 +31,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.util.Duration;
 
+// MVC controller: handle navigation and screen actions.
 public final class ShellController {
     private static final int PAGE_SIZE = 6;
 
@@ -44,12 +45,14 @@ public final class ShellController {
 
     private final ProfileSession session = new ProfileSession();
 
+    // Cache: reuse poster lookups and images.
     private final Map<Movie, CompletableFuture<Optional<MovieMedia>>>
             mediaCache = new LinkedHashMap<>();
 
     private final Map<String, Image> imageCache =
             new LinkedHashMap<>();
 
+    // Debounce: wait for a pause in typing.
     private final PauseTransition searchDelay =
             new PauseTransition(Duration.millis(250));
 
@@ -78,6 +81,7 @@ public final class ShellController {
     @FXML private Label imageStatus;
     @FXML private Button detailsButton;
 
+    // Dependency injection: receive the screen services.
     public ShellController(
             CatalogueService catalogue,
             TmdbPosterService posters,

@@ -24,6 +24,7 @@ public final class ItemBasedRecommender {
         this(training, new ItemSimilarityBuilder(training, config), maxNeighbours, smoothing);
     }
 
+    // Dependency injection: receive the neighbour source.
     public ItemBasedRecommender(RatingSnapshot training, ItemNeighbourSource neighbours,
                                 int maxNeighbours, double smoothing) {
         this.training= Objects.requireNonNull(training, "Training snapshot must not be null");

@@ -21,6 +21,7 @@ public final class UserBasedRecommender {
     private final int minOverlap;
     private final PopularityBaseline baseline;
 
+    // Dependency injection: receive the similarity rule.
     public UserBasedRecommender(RatingSnapshot training, Similarity similarity,
                                 int maxNeighbours, int minOverlap, double smoothing) {
         this.training= Objects.requireNonNull(training, "Training snapshot must not be null");
