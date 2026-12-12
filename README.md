@@ -19,6 +19,9 @@ Use JDK 21 or newer and set `JAVA_HOME`.
 
 Set `TMDB_READ_TOKEN` to show movie posters. On Linux or macOS, use `./mvnw`.
 
+For profiles that survive a restart, follow the [MySQL setup guide](importing-movielens.md).
+Without database settings, the app runs a session-only demo.
+
 ## Compare the methods
 
 Download [MovieLens 100K](https://grouplens.org/datasets/movielens/100k/) and put
