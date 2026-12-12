@@ -7,6 +7,9 @@ import com.movierecommender.service.UserBasedRecommendationStrategy;
 import com.movierecommender.recommendation.similarity.CosineSimilarity;
 import com.movierecommender.recommendation.similarity.PearsonSimilarity;
 import com.movierecommender.dao.Database;
+import com.movierecommender.recommendation.MatrixFactorizationRecommender;
+import com.movierecommender.service.MatrixFactorizationStrategy;
+import java.util.concurrent.atomic.AtomicReference;
 import com.movierecommender.recommendation.ItemSimilarityConfig;
 import com.movierecommender.service.ItemBasedRecommendationStrategy;
 import com.movierecommender.dao.JdbcMovieRepository;
@@ -69,6 +72,7 @@ public final class MovieApplication extends Application {
             catalogue = new JdbcCatalogueService(database, new JdbcMovieRepository(database));
         }
 
+        var trainedModel = new AtomicReference<MatrixFactorizationRecommender>();
         var recommendations = new RecommendationService(catalogue, snapshots,
                 List.of(
                         new BaselineRecommendationStrategy(10.0),
@@ -79,14 +83,16 @@ public final class MovieApplication extends Application {
                         new ItemBasedRecommendationStrategy(new ItemSimilarityConfig(
                                 ItemSimilarityConfig.Metric.COSINE, 50, 2)),
                         new ItemBasedRecommendationStrategy(new ItemSimilarityConfig(
-                                ItemSimilarityConfig.Metric.PEARSON, 50, 2))));
+                                ItemSimilarityConfig.Metric.PEARSON, 50, 2)),
+                        new MatrixFactorizationStrategy(trainedModel::get)));
         loader.setController(new ShellController(
                 catalogue,
                 posters,
                 workers,
                 profiles,
                 recommendations,
-                snapshots
+                snapshots,
+                trainedModel::set
         ));
 
         var scene = new Scene(loader.load(), 1280, 900);

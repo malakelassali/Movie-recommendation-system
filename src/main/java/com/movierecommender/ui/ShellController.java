@@ -3,6 +3,7 @@ package com.movierecommender.ui;
 import com.movierecommender.dao.RatingChange;
 import com.movierecommender.domain.Movie;
 import com.movierecommender.data.RatingSnapshotLoader;
+import com.movierecommender.recommendation.MatrixFactorizationRecommender;
 import com.movierecommender.service.CatalogueService;
 import com.movierecommender.service.MovieMedia;
 import com.movierecommender.service.ProfileService;
@@ -44,6 +45,7 @@ public final class ShellController {
     @FXML private StackPane recommendationsPane;
     @FXML private StackPane trainingPane;
     private final RatingSnapshotLoader snapshots;
+    private final java.util.function.Consumer<MatrixFactorizationRecommender> publishModel;
 
     private final ProfileSession session = new ProfileSession();
 
@@ -87,7 +89,8 @@ public final class ShellController {
             Executor workers,
             ProfileService profiles,
             RecommendationService recommendations,
-            RatingSnapshotLoader snapshots
+            RatingSnapshotLoader snapshots,
+            java.util.function.Consumer<MatrixFactorizationRecommender> publishModel
     ) {
         this.catalogue = catalogue;
         this.posters = posters;
@@ -95,6 +98,7 @@ public final class ShellController {
         this.profiles = profiles;
         this.recommendations = recommendations;
         this.snapshots = snapshots;
+        this.publishModel = publishModel;
     }
 
     @FXML
@@ -115,7 +119,10 @@ public final class ShellController {
         }
         var trainingLoader = new FXMLLoader(getClass().getResource(
                 "/com/movierecommender/ui/training.fxml"));
-        trainingLoader.setController(new TrainingController(snapshots, workers));
+        trainingLoader.setController(new TrainingController(snapshots, workers, model -> {
+            publishModel.accept(model);
+            recommendationsController.refresh();
+        }));
         try {
             trainingPane.getChildren().setAll((Node) trainingLoader.load());
         } catch (IOException error) {

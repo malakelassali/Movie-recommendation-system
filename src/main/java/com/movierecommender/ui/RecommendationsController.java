@@ -1,6 +1,7 @@
 package com.movierecommender.ui;
 
 import com.movierecommender.domain.Movie;
+import com.movierecommender.service.MatrixFactorizationStrategy.ModelUnavailableException;
 import com.movierecommender.domain.User;
 import com.movierecommender.service.MovieMedia;
 import com.movierecommender.service.RecommendationItem;
@@ -79,7 +80,7 @@ public final class RecommendationsController {
     }
 
     @FXML
-    private void refresh() {
+    void refresh() {
         long version = ++requestVersion;
         if (!active) {
             return;
@@ -107,7 +108,10 @@ public final class RecommendationsController {
             }
             refreshRecommendationsButton.setDisable(false);
             if (error != null) {
-                recommendationStatus.setText("Could not load recommendations. Use Refresh to retry.");
+                var cause = error.getCause();
+                recommendationStatus.setText(cause instanceof ModelUnavailableException
+                        ? cause.getMessage()
+                        : "Could not load recommendations. Use Refresh to retry.");
                 return;
             }
             recommendationCards.getChildren().setAll(result.items().stream()

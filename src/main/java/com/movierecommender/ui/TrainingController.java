@@ -13,6 +13,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -25,7 +26,7 @@ public final class TrainingController {
     private final XYChart.Series<Number, Number> errors = new XYChart.Series<>();
 
     private AtomicBoolean cancellation;
-    private MatrixFactorizationRecommender model;
+    private final Consumer<MatrixFactorizationRecommender> publishModel;
 
     @FXML private Button trainButton;
     @FXML private Button cancelButton;
@@ -35,7 +36,9 @@ public final class TrainingController {
     @FXML private ProgressBar progress;
     @FXML private LineChart<Number, Number> chart;
 
-    public TrainingController(RatingSnapshotLoader snapshots, Executor workers) {
+    public TrainingController(RatingSnapshotLoader snapshots, Executor workers,
+                              Consumer<MatrixFactorizationRecommender> publishModel) {
+        this.publishModel = publishModel;
         this.snapshots = snapshots;
         this.workers = workers;
     }
@@ -109,9 +112,9 @@ public final class TrainingController {
             status.setText("Training could not finish. " + cause.getMessage());
             return;
         }
-        model = trained;
+        publishModel.accept(trained);
         status.setText("Training complete.");
-        modelStatus.setText("Session model: ratings revision " + model.snapshotRevision()
-                + ", epoch " + model.selectedEpoch());
+        modelStatus.setText("Session model: ratings revision " + trained.snapshotRevision()
+                + ", epoch " + trained.selectedEpoch());
     }
 }
