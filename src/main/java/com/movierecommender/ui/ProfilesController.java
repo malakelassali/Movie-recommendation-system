@@ -156,7 +156,7 @@ public final class ProfilesController {
                         }
 
                         profileMessage.setText(
-                                "Development mode: profiles and ratings last for this session."
+                                "Select a profile or create a new one."
                         );
                     } else {
                         profileMessage.setText(
@@ -202,7 +202,7 @@ public final class ProfilesController {
                 profileName.clear();
 
                 profileMessage.setText(
-                        "Profile created. Ratings are stored for this session."
+                        "Profile created. Choose a movie to rate."
                 );
             } else {
                 profileMessage.setText(
