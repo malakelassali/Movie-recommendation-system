@@ -2,6 +2,7 @@ package com.movierecommender.service;
 
 import com.movierecommender.data.RatingSnapshot;
 import com.movierecommender.domain.Movie;
+import com.movierecommender.recommendation.Explanation;
 import com.movierecommender.recommendation.ScoredMovie;
 import com.movierecommender.recommendation.UserBasedPrediction;
 import com.movierecommender.recommendation.UserBasedRecommender;
@@ -74,6 +75,7 @@ public final class UserBasedRecommendationStrategy implements RecommendationStra
     }
 
     private RecommendationExplanation explanation(UserBasedPrediction prediction) {
+        var evidence = Explanation.from(name, prediction);
         var facts = new ArrayList<String>();
         facts.add("Ratings snapshot: " + prediction.snapshotRevision());
         facts.add(String.format(Locale.ROOT, "Final estimate: %.3f / 5",
@@ -81,7 +83,7 @@ public final class UserBasedRecommendationStrategy implements RecommendationStra
 
         if (prediction.fallbackReason() != UserBasedPrediction.FallbackReason.NONE) {
             facts.add("Fallback reason: " + prediction.fallbackReason());
-            return new RecommendationExplanation(fallbackSummary(prediction.fallbackReason()), facts, true);
+            return new RecommendationExplanation(fallbackSummary(prediction.fallbackReason()), facts, evidence);
         }
 
         facts.add(String.format(Locale.ROOT, "Your training mean: %.3f",
@@ -102,7 +104,7 @@ public final class UserBasedRecommendationStrategy implements RecommendationStra
                 "Estimated using " + prediction.contributions().size()
                         + " similar users and their rating deviations.",
                 facts,
-                false
+                evidence
         );
     }
 

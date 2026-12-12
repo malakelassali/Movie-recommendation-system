@@ -2,10 +2,13 @@ package com.movierecommender.service;
 
 import com.movierecommender.data.RatingSnapshot;
 import com.movierecommender.domain.Movie;
+import com.movierecommender.recommendation.Explanation;
 import com.movierecommender.recommendation.PopularityBaseline;
+import com.movierecommender.recommendation.ScoredMovie;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -34,11 +37,13 @@ public final class BaselineRecommendationStrategy implements RecommendationStrat
         var engine = new PopularityBaseline(snapshot, smoothing);
         return engine.recommend(userId, movies.keySet(), limit).stream()
                 .map(score -> new RecommendationItem(movies.get(score.movieId()), score,
-                        explanation(snapshot, score.movieId())))
+                        explanation(snapshot, userId, score)))
                 .toList();
     }
 
-    private RecommendationExplanation explanation(RatingSnapshot snapshot, int movieId) {
+    private RecommendationExplanation explanation(RatingSnapshot snapshot, int userId, ScoredMovie score) {
+        int movieId = score.movieId();
+        var evidence = Explanation.baseline(name(), userId, movieId, snapshot, OptionalDouble.of(score.predictedRating()));
         int count = snapshot.movieRatingCount(movieId);
         double global = snapshot.globalMean().orElseThrow();
         if (count == 0) {
@@ -46,7 +51,7 @@ public final class BaselineRecommendationStrategy implements RecommendationStrat
                     "No ratings for this movie. The estimate uses the overall rating average.",
                     List.of(String.format(Locale.ROOT, "Overall average: %.3f / 5", global),
                             "This movie has no observed ratings in the captured snapshot."),
-                    true);
+                    evidence);
         }
         double mean = snapshot.movieMean(movieId).orElseThrow();
         return new RecommendationExplanation(
@@ -56,6 +61,6 @@ public final class BaselineRecommendationStrategy implements RecommendationStrat
                         String.format(Locale.ROOT, "Overall average: %.3f / 5", global),
                         String.format(Locale.ROOT, "Smoothing weight: %.1f", smoothing),
                         "Formula: (count × movie average + weight × overall average) / (count + weight)"),
-                false);
+                evidence);
     }
 }
