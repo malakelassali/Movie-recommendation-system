@@ -8,6 +8,9 @@ The app lets you browse movies, create a profile and rate what you have watched.
 We use user-based filtering, item-based filtering and matrix factorization for
 recommendations, with a popularity baseline for comparison.
 
+Scores include explanations and mark fallbacks or older ratings. Matrix factorization
+trains in the background when needed.
+
 ## Run the project
 
 Use JDK 21 or newer and set `JAVA_HOME`.

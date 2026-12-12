@@ -116,7 +116,8 @@ public final class RecommendationsController {
                     .map(item -> card(item, result)).toList());
             recommendationStatus.setText(result.items().isEmpty()
                     ? "No unseen recommendations available. Add community ratings in Profiles or try another profile."
-                    : result.items().size() + " movies · Ratings snapshot " + result.ratingsRevision());
+                    : result.items().size() + " movies · Ratings snapshot " + result.ratingsRevision()
+                            + (result.isStale() ? " · Based on older ratings" : ""));
         }));
     }
 
@@ -144,7 +145,10 @@ public final class RecommendationsController {
                 item.score().predictedRating()));
         score.getStyleClass().add("estimated-score");
         var evidence = new Label(item.explanation().fallback()
-                ? "Overall-average fallback" : result.method());
+                ? "Community-rating fallback" : result.method());
+        if (result.isStale(item)) {
+            evidence.setText(evidence.getText() + " · Based on older ratings");
+        }
         evidence.setWrapText(true);
         evidence.getStyleClass().add("muted");
         var why = new Button("Why this movie?");
@@ -180,7 +184,17 @@ public final class RecommendationsController {
             label.setWrapText(true);
             explanationFacts.getChildren().add(label);
         }
-        var source = new Label(result.method() + " · Ratings snapshot " + result.ratingsRevision());
+        item.explanation().evidence().ifPresent(evidence -> {
+            for (var support : evidence.supportingContributions()) {
+                var label = new Label("Positive support: " + support.sourceType().name().toLowerCase(Locale.ROOT)
+                        + " #" + support.sourceId());
+                explanationFacts.getChildren().add(label);
+            }
+        });
+        long sourceRevision = item.explanation().evidence().map(evidence -> evidence.snapshotRevision())
+                .orElse(result.ratingsRevision());
+        var source = new Label(result.method() + " · Ratings snapshot " + sourceRevision
+                + (result.isStale(item) ? " · Latest ratings " + result.latestRatingsRevision() : ""));
         source.getStyleClass().add("muted");
         explanationFacts.getChildren().add(source);
         explanationPane.setVisible(true);

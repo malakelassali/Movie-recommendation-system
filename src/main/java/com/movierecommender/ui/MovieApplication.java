@@ -2,10 +2,9 @@ package com.movierecommender.ui;
 
 import com.movierecommender.service.FakeCatalogueService;
 import com.movierecommender.service.RecommendationService;
-import com.movierecommender.service.BaselineRecommendationStrategy;
-import com.movierecommender.service.UserBasedRecommendationStrategy;
-import com.movierecommender.recommendation.similarity.CosineSimilarity;
-import com.movierecommender.recommendation.similarity.PearsonSimilarity;
+import com.movierecommender.service.MatrixFactorizationModelStore;
+import com.movierecommender.service.RecommendationMethods;
+import com.movierecommender.recommendation.TrainingConfig;
 import com.movierecommender.dao.Database;
 import com.movierecommender.dao.DbConfig;
 import com.movierecommender.dao.JdbcUserRepository;
@@ -14,7 +13,6 @@ import com.movierecommender.data.JdbcRatingSnapshotLoader;
 import com.movierecommender.data.RatingSnapshotLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import com.movierecommender.service.InMemoryProfileRepository;
 import com.movierecommender.service.RepositoryProfileService;
 import com.movierecommender.service.TmdbPosterService;
@@ -64,12 +62,7 @@ public final class MovieApplication extends Application {
 
         var catalogue = new FakeCatalogueService();
         var recommendations = new RecommendationService(catalogue, snapshots,
-                List.of(
-                        new BaselineRecommendationStrategy(10.0),
-                        new UserBasedRecommendationStrategy("User-based cosine",
-                                new CosineSimilarity(), 20, 2, 10.0),
-                        new UserBasedRecommendationStrategy("User-based Pearson",
-                                new PearsonSimilarity(), 20, 2, 10.0)));
+                RecommendationMethods.defaults(new MatrixFactorizationModelStore(), TrainingConfig.defaults()));
         loader.setController(new ShellController(
                 catalogue,
                 posters,
