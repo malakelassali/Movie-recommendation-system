@@ -6,6 +6,14 @@ import com.movierecommender.service.BaselineRecommendationStrategy;
 import com.movierecommender.service.UserBasedRecommendationStrategy;
 import com.movierecommender.recommendation.similarity.CosineSimilarity;
 import com.movierecommender.recommendation.similarity.PearsonSimilarity;
+import com.movierecommender.dao.Database;
+import com.movierecommender.dao.DbConfig;
+import com.movierecommender.dao.JdbcUserRepository;
+import com.movierecommender.dao.JdbcRatingRepository;
+import com.movierecommender.data.JdbcRatingSnapshotLoader;
+import com.movierecommender.data.RatingSnapshotLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import com.movierecommender.service.InMemoryProfileRepository;
 import com.movierecommender.service.RepositoryProfileService;
@@ -37,15 +45,24 @@ public final class MovieApplication extends Application {
                 "/com/movierecommender/ui/shell.fxml"
         ));
 
-        var profileStore = new InMemoryProfileRepository();
-
-        var profiles = new RepositoryProfileService(
-                profileStore,
-                profileStore
-        );
+        String configuredPath = System.getProperty(DbConfig.PATH_PROPERTY);
+        boolean demo = (configuredPath == null || configuredPath.isBlank())
+                && Files.notExists(Path.of(DbConfig.DEFAULT_FILE));
+        RepositoryProfileService profiles;
+        RatingSnapshotLoader snapshots;
+        if (demo) {
+            var store = new InMemoryProfileRepository();
+            profiles = new RepositoryProfileService(store, store);
+            snapshots = store;
+        } else {
+            var database = new Database(DbConfig.loadDefault());
+            profiles = new RepositoryProfileService(
+                    new JdbcUserRepository(database), new JdbcRatingRepository(database));
+            snapshots = new JdbcRatingSnapshotLoader(database);
+        }
 
         var catalogue = new FakeCatalogueService();
-        var recommendations = new RecommendationService(catalogue, profileStore,
+        var recommendations = new RecommendationService(catalogue, snapshots,
                 List.of(
                         new BaselineRecommendationStrategy(10.0),
                         new UserBasedRecommendationStrategy("User-based cosine",
@@ -66,7 +83,7 @@ public final class MovieApplication extends Application {
                 "/com/movierecommender/ui/application.css"
         ).toExternalForm());
 
-        stage.setTitle("Movie Room");
+        stage.setTitle(demo ? "Movie Room - session-only demo" : "Movie Room - MySQL");
         stage.setMinWidth(940);
         stage.setMinHeight(680);
         stage.setScene(scene);
