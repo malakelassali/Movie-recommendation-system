@@ -1,0 +1,17 @@
+services:
+  jenkins:
+    build: ./jenkins
+    container_name: movierec-jenkins
+    user: root
+    ports:
+      - "8080:8080"
+    environment:
+      # tests start MySQL on the host's Docker, so they must reach it through the host
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+volumes:
+  jenkins-home:
