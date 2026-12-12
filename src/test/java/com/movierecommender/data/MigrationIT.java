@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A1 completion checks, run against real MySQL. */
 class MigrationIT {
 
     private TestDatabase db;
@@ -33,7 +32,7 @@ class MigrationIT {
     void emptyDatabaseMigratesAndCreatesAllTables() throws SQLException {
         MigrateResult result = db.migrator().migrate();
         assertTrue(result.success);
-        assertEquals(2, result.migrationsExecuted);
+        assertEquals(3, result.migrationsExecuted);
 
         assertEquals(9, scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
                 + "AND table_name IN ('users','genres','movies','movie_genres','ratings','data_state',"
@@ -85,6 +84,17 @@ class MigrationIT {
                 assertEquals(6, keys.getInt(1));
             }
         }
+    }
+
+    @Test
+    void movieMetadataColumnsExistAndProviderIdMustBePositive() throws SQLException {
+        db.migrator().migrate();
+        assertEquals(1, scalar("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() "
+                + "AND table_name = 'movies' AND column_name = 'poster_url'"));
+
+        exec("INSERT INTO movies (movie_id, title) VALUES (1, 'A')");
+        assertThrows(SQLException.class, () -> exec("UPDATE movies SET tmdb_id = 0 WHERE movie_id = 1"));
+        exec("UPDATE movies SET tmdb_id = 603, poster_url = 'https://image.tmdb.org/t/p/w500/x.jpg' WHERE movie_id = 1");
     }
 
     private void migrateAndSeed() throws SQLException {
