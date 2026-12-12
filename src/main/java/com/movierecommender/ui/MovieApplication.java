@@ -7,6 +7,9 @@ import com.movierecommender.service.UserBasedRecommendationStrategy;
 import com.movierecommender.recommendation.similarity.CosineSimilarity;
 import com.movierecommender.recommendation.similarity.PearsonSimilarity;
 import com.movierecommender.dao.Database;
+import com.movierecommender.dao.JdbcMovieRepository;
+import com.movierecommender.service.CatalogueService;
+import com.movierecommender.service.JdbcCatalogueService;
 import com.movierecommender.dao.DbConfig;
 import com.movierecommender.dao.JdbcUserRepository;
 import com.movierecommender.dao.JdbcRatingRepository;
@@ -50,18 +53,20 @@ public final class MovieApplication extends Application {
                 && Files.notExists(Path.of(DbConfig.DEFAULT_FILE));
         RepositoryProfileService profiles;
         RatingSnapshotLoader snapshots;
+        CatalogueService catalogue;
         if (demo) {
             var store = new InMemoryProfileRepository();
             profiles = new RepositoryProfileService(store, store);
             snapshots = store;
+            catalogue = new FakeCatalogueService();
         } else {
             var database = new Database(DbConfig.loadDefault());
             profiles = new RepositoryProfileService(
                     new JdbcUserRepository(database), new JdbcRatingRepository(database));
             snapshots = new JdbcRatingSnapshotLoader(database);
+            catalogue = new JdbcCatalogueService(database, new JdbcMovieRepository(database));
         }
 
-        var catalogue = new FakeCatalogueService();
         var recommendations = new RecommendationService(catalogue, snapshots,
                 List.of(
                         new BaselineRecommendationStrategy(10.0),
