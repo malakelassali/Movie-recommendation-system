@@ -2,6 +2,7 @@ package com.movierecommender.ui;
 
 import com.movierecommender.dao.RatingChange;
 import com.movierecommender.domain.Movie;
+import com.movierecommender.data.RatingSnapshotLoader;
 import com.movierecommender.service.CatalogueService;
 import com.movierecommender.service.MovieMedia;
 import com.movierecommender.service.ProfileService;
@@ -41,6 +42,8 @@ public final class ShellController {
     private final RecommendationService recommendations;
     private RecommendationsController recommendationsController;
     @FXML private StackPane recommendationsPane;
+    @FXML private StackPane trainingPane;
+    private final RatingSnapshotLoader snapshots;
 
     private final ProfileSession session = new ProfileSession();
 
@@ -83,13 +86,15 @@ public final class ShellController {
             TmdbPosterService posters,
             Executor workers,
             ProfileService profiles,
-            RecommendationService recommendations
+            RecommendationService recommendations,
+            RatingSnapshotLoader snapshots
     ) {
         this.catalogue = catalogue;
         this.posters = posters;
         this.workers = workers;
         this.profiles = profiles;
         this.recommendations = recommendations;
+        this.snapshots = snapshots;
     }
 
     @FXML
@@ -108,6 +113,15 @@ public final class ShellController {
         } catch (IOException error) {
             throw new IllegalStateException("Could not load recommendations", error);
         }
+        var trainingLoader = new FXMLLoader(getClass().getResource(
+                "/com/movierecommender/ui/training.fxml"));
+        trainingLoader.setController(new TrainingController(snapshots, workers));
+        try {
+            trainingPane.getChildren().setAll((Node) trainingLoader.load());
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not load training", error);
+        }
+
         var profileLoader = new FXMLLoader(getClass().getResource(
                 "/com/movierecommender/ui/profiles.fxml"
         ));
@@ -172,12 +186,16 @@ public final class ShellController {
                     profilesPane.setVisible(selectingProfile);
                     profilesPane.setManaged(selectingProfile);
 
+                    boolean training = selected.getUserData().equals("Training");
+                    trainingPane.setVisible(training);
+                    trainingPane.setManaged(training);
+
                     placeholderPane.setVisible(
-                            !browsing && !selectingProfile && !recommending
+                            !browsing && !selectingProfile && !recommending && !training
                     );
 
                     placeholderPane.setManaged(
-                            !browsing && !selectingProfile && !recommending
+                            !browsing && !selectingProfile && !recommending && !training
                     );
 
                     pageTitle.setText(

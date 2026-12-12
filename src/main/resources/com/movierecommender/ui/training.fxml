@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<ScrollPane xmlns:fx="http://javafx.com/fxml/1" fitToWidth="true">
+    <VBox spacing="16">
+        <padding><Insets top="24" right="32" bottom="24" left="32"/></padding>
+        <Label text="Matrix factorization training" styleClass="section-title"/>
+        <Label fx:id="settings" styleClass="movie-meta" wrapText="true"/>
+        <HBox spacing="12">
+            <Button fx:id="trainButton" text="Train model" onAction="#train"/>
+            <Button fx:id="cancelButton" text="Cancel" onAction="#cancel" disable="true"/>
+        </HBox>
+        <Label fx:id="status" text="Ready to train." wrapText="true"/>
+        <ProgressBar fx:id="progress" progress="0" maxWidth="Infinity"/>
+        <LineChart fx:id="chart" animated="false" createSymbols="false"
+                   legendVisible="false" prefHeight="330">
+            <xAxis><NumberAxis label="Epoch" tickUnit="5"/></xAxis>
+            <yAxis><NumberAxis label="Training mean squared error" forceZeroInRange="false"/></yAxis>
+        </LineChart>
+        <Label fx:id="modelStatus" text="No model trained in this session." wrapText="true"/>
+    </VBox>
+</ScrollPane>

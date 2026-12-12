@@ -85,7 +85,8 @@ public final class MovieApplication extends Application {
                 posters,
                 workers,
                 profiles,
-                recommendations
+                recommendations,
+                snapshots
         ));
 
         var scene = new Scene(loader.load(), 1280, 900);
