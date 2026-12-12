@@ -7,6 +7,8 @@ import com.movierecommender.service.UserBasedRecommendationStrategy;
 import com.movierecommender.recommendation.similarity.CosineSimilarity;
 import com.movierecommender.recommendation.similarity.PearsonSimilarity;
 import com.movierecommender.dao.Database;
+import com.movierecommender.recommendation.ItemSimilarityConfig;
+import com.movierecommender.service.ItemBasedRecommendationStrategy;
 import com.movierecommender.dao.JdbcMovieRepository;
 import com.movierecommender.service.CatalogueService;
 import com.movierecommender.service.JdbcCatalogueService;
@@ -73,7 +75,11 @@ public final class MovieApplication extends Application {
                         new UserBasedRecommendationStrategy("User-based cosine",
                                 new CosineSimilarity(), 20, 2, 10.0),
                         new UserBasedRecommendationStrategy("User-based Pearson",
-                                new PearsonSimilarity(), 20, 2, 10.0)));
+                                new PearsonSimilarity(), 20, 2, 10.0),
+                        new ItemBasedRecommendationStrategy(new ItemSimilarityConfig(
+                                ItemSimilarityConfig.Metric.COSINE, 50, 2)),
+                        new ItemBasedRecommendationStrategy(new ItemSimilarityConfig(
+                                ItemSimilarityConfig.Metric.PEARSON, 50, 2))));
         loader.setController(new ShellController(
                 catalogue,
                 posters,
