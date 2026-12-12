@@ -13,5 +13,11 @@ public record RecommendationItem(Movie movie, ScoredMovie score,
         if (movie.id() != score.movieId()) {
             throw new IllegalArgumentException("Movie and score IDs must agree");
         }
+        explanation.evidence().ifPresent(evidence -> {
+            if (evidence.movieId() != movie.id() || evidence.predictedRating().isEmpty()
+                    || Double.compare(evidence.predictedRating().orElseThrow(), score.predictedRating()) != 0) {
+                throw new IllegalArgumentException("Scoring evidence must match the displayed movie and rating");
+            }
+        });
     }
 }
