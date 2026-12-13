@@ -29,13 +29,14 @@ public final class RecommendationMethods {
         Objects.requireNonNull(models);
         Objects.requireNonNull(training);
         double smoothing= training.fallbackSmoothing();
+        var similarities= new ItemSimilarityStore();
         return List.of(new BaselineRecommendationStrategy(baselineSmoothing),
                 new UserBasedRecommendationStrategy("User-based cosine", new CosineSimilarity(), 20, 2, smoothing),
                 new UserBasedRecommendationStrategy("User-based Pearson", new PearsonSimilarity(), 20, 2, smoothing),
                 new ItemBasedRecommendationStrategy("Item-based cosine",
-                        new ItemSimilarityConfig(ItemSimilarityConfig.Metric.COSINE, 100, 2), 20, smoothing),
+                        new ItemSimilarityConfig(ItemSimilarityConfig.Metric.COSINE, 100, 2), 20, smoothing, similarities),
                 new ItemBasedRecommendationStrategy("Item-based Pearson",
-                        new ItemSimilarityConfig(ItemSimilarityConfig.Metric.PEARSON, 100, 2), 20, smoothing),
+                        new ItemSimilarityConfig(ItemSimilarityConfig.Metric.PEARSON, 100, 2), 20, smoothing, similarities),
                 new MatrixFactorizationRecommendationStrategy("Matrix factorization", models, training));
     }
 }

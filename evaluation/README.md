@@ -74,6 +74,13 @@ training time. Item similarities are built during training and reused for scorin
 Matrix factorization trains once before scoring. These measurements are not
 single-request UI latency or fixed performance limits; timings vary by machine.
 The app separately reuses a completed factor model while ratings and settings match.
+It also keeps one item-similarity cache per metric. A change in ratings rebuilds
+the caches; a change in similarity settings rebuilds the affected metric.
+
+In a separate cache check on the same 80,000 training ratings, the first build
+took 14.2 seconds for cosine and 27.2 seconds for Pearson. Repeated scoring for
+one user took 73 ms and 10 ms respectively, returning the same scores and
+explanations. These are service timings, without database or UI loading.
 
 ## Checking accuracy
 
