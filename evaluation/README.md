@@ -73,7 +73,8 @@ User-based filtering finds neighbours while scoring, which explains its small
 training time. Item similarities are built during training and reused for scoring.
 Matrix factorization trains once before scoring. These measurements are not
 single-request UI latency or fixed performance limits; timings vary by machine.
-The app separately reuses a completed factor model while ratings and settings match.
+The Training screen keeps the last completed factor model until a new run finishes.
+Recommendations from an older model are marked and offer a reminder to retrain.
 It also keeps one item-similarity cache per metric. A change in ratings rebuilds
 the caches; a change in similarity settings rebuilds the affected metric.
 
