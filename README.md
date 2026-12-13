@@ -16,7 +16,6 @@ train matrix factorization in the background, then see its recommendations.
 Use JDK 21 or newer and set `JAVA_HOME`.
 
 ```powershell
-.\mvnw.cmd test
 .\mvnw.cmd javafx:run
 ```
 
@@ -26,6 +25,31 @@ For profiles that survive a restart, follow the [MySQL setup guide](importing-mo
 Without database settings, the app runs a session-only demo.
 The Training and Evaluation screens show progress and method comparisons.
 For Windows launchers and packaging, see [the Windows guide](WINDOWS.md).
+
+## Run tests
+
+Run unit tests without Docker:
+
+```powershell
+.\mvnw.cmd test
+```
+
+For database integration tests, start Docker Desktop in Linux container mode and
+wait until its engine is running. Testcontainers starts a temporary MySQL container
+for the tests; you do not need to start the application's Compose database.
+
+To run unit tests, database integration tests and the saved accuracy check together,
+put the original `u1.base`, `u1.test` and `u.item` files in
+`data/movielens/ml-100k`, then run:
+
+```powershell
+.\mvnw.cmd verify -Paccuracy '-Dapi.version=1.44'
+```
+
+The API setting works around Docker detection failures with Docker Engine 29 and
+this project's Testcontainers version. On installations without that compatibility
+issue, omit `'-Dapi.version=1.44'`. To skip the accuracy evaluation while keeping
+unit and database tests, omit `-Paccuracy`.
 
 ## Compare the methods
 
