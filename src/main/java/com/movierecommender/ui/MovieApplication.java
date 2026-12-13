@@ -4,7 +4,6 @@ import com.movierecommender.service.FakeCatalogueService;
 import com.movierecommender.service.RecommendationService;
 import com.movierecommender.service.MatrixFactorizationModelStore;
 import com.movierecommender.service.RecommendationMethods;
-import com.movierecommender.recommendation.TrainingConfig;
 import com.movierecommender.dao.Database;
 import com.movierecommender.dao.DbConfig;
 import com.movierecommender.dao.JdbcUserRepository;
@@ -62,7 +61,7 @@ public final class MovieApplication extends Application {
 
         var catalogue = new FakeCatalogueService();
         var recommendations = new RecommendationService(catalogue, snapshots,
-                RecommendationMethods.defaults(new MatrixFactorizationModelStore(), TrainingConfig.defaults()));
+                RecommendationMethods.defaults(new MatrixFactorizationModelStore()));
         loader.setController(new ShellController(
                 catalogue,
                 posters,

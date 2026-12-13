@@ -42,6 +42,9 @@ smoothing is 10; the baseline selected 0. Matrix factorization selected 10
 factors, a learning rate of 0.005, regularization of 0.02, and 33 epochs.
 The full candidate settings and selected settings are in `reference.json`.
 
+The app now starts with these selected settings. Its live ratings can differ
+from this fixed evaluation split, so its scores and accuracy can differ too.
+
 Fallbacks use the popularity score when a user, movie, or useful rating support
 is missing. They remain in the RMSE calculation. The baseline's own predictions
 are not counted as fallbacks. Explanations mark these cases rather than inventing

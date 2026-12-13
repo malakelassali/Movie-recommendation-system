@@ -10,13 +10,26 @@ import java.util.Objects;
 
 // Factory: register the available recommendation methods.
 public final class RecommendationMethods {
+    // Selected on validation in evaluation/reference.json.
+    private static final TrainingConfig EVALUATED_TRAINING= new TrainingConfig(10, .005, .02, 33, 42, 10);
+
     private RecommendationMethods() {}
 
+    public static List<RecommendationStrategy> defaults(MatrixFactorizationModelStore models) {
+        return create(models, EVALUATED_TRAINING, 0);
+    }
+
     public static List<RecommendationStrategy> defaults(MatrixFactorizationModelStore models, TrainingConfig training) {
+        Objects.requireNonNull(training);
+        return create(models, training, training.fallbackSmoothing());
+    }
+
+    private static List<RecommendationStrategy> create(MatrixFactorizationModelStore models,
+                                                       TrainingConfig training, double baselineSmoothing) {
         Objects.requireNonNull(models);
         Objects.requireNonNull(training);
         double smoothing= training.fallbackSmoothing();
-        return List.of(new BaselineRecommendationStrategy(smoothing),
+        return List.of(new BaselineRecommendationStrategy(baselineSmoothing),
                 new UserBasedRecommendationStrategy("User-based cosine", new CosineSimilarity(), 20, 2, smoothing),
                 new UserBasedRecommendationStrategy("User-based Pearson", new PearsonSimilarity(), 20, 2, smoothing),
                 new ItemBasedRecommendationStrategy("Item-based cosine",
