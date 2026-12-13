@@ -28,28 +28,17 @@ For Windows launchers and packaging, see [the Windows guide](WINDOWS.md).
 
 ## Run tests
 
-Run unit tests without Docker:
+Unit tests (no Docker): `.\mvnw.cmd test`.
 
-```powershell
-.\mvnw.cmd test
-```
-
-For database integration tests, start Docker Desktop in Linux container mode and
-wait until its engine is running. Testcontainers starts a temporary MySQL container
-for the tests; you do not need to start the application's Compose database.
-
-To run unit tests, database integration tests and the saved accuracy check together,
-put the original `u1.base`, `u1.test` and `u.item` files in
-`data/movielens/ml-100k`, then run:
+For all tests, start Docker Desktop in Linux container mode. Testcontainers starts
+MySQL automatically. With MovieLens files in `data/movielens/ml-100k`, run:
 
 ```powershell
 .\mvnw.cmd verify -Paccuracy '-Dapi.version=1.44'
 ```
 
-The API setting works around Docker detection failures with Docker Engine 29 and
-this project's Testcontainers version. On installations without that compatibility
-issue, omit `'-Dapi.version=1.44'`. To skip the accuracy evaluation while keeping
-unit and database tests, omit `-Paccuracy`.
+The API setting fixes Docker Engine 29 compatibility. Omit `-Paccuracy` to skip
+the accuracy evaluation.
 
 ## Compare the methods
 
