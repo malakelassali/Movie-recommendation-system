@@ -28,21 +28,25 @@ public final class MatrixFactorizationStrategy implements RecommendationStrategy
     public List<RecommendationItem> recommend(
             RatingSnapshot snapshot, List<Movie> catalogue, int userId, int limit
     ) {
+        return rank(snapshot, catalogue, userId, limit).items();
+    }
+
+    @Override
+    public Ranking rank(RatingSnapshot snapshot, List<Movie> catalogue, int userId, int limit) {
         var model = completedModel.get();
         if (model == null) {
             throw new ModelUnavailableException("Open Training and train a model first.");
         }
-        if (model.snapshotRevision() != snapshot.revision()) {
-            throw new ModelUnavailableException("Ratings changed. Train again to use the latest ratings.");
-        }
-
         var movies = catalogue.stream().collect(Collectors.toMap(Movie::id, Function.identity()));
-        return model.recommendWithExplanations(userId, movies.keySet(), limit).stream()
+        var rated = snapshot.ratingsByUser(userId);
+        var candidates = movies.keySet().stream().filter(id -> !rated.containsKey(id)).toList();
+        var items = model.recommendWithExplanations(userId, candidates, limit).stream()
                 .map(prediction -> new RecommendationItem(
                         movies.get(prediction.movieId()),
                         new ScoredMovie(prediction.movieId(), prediction.predictedRating().orElseThrow()),
                         explain(prediction, model.selectedEpoch())))
                 .toList();
+        return new Ranking(model.snapshotRevision(), items);
     }
 
     private RecommendationExplanation explain(MatrixFactorizationPrediction score, int epoch) {

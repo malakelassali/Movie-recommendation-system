@@ -50,13 +50,14 @@ public final class RecommendationService {
         var candidateIds = new HashSet<Integer>();
         movies.forEach(movie -> candidateIds.add(movie.id()));
         var seen = new HashSet<Integer>();
-        var items = strategy.recommend(snapshot, movies, userId, movies.size()).stream()
+        var ranking = strategy.rank(snapshot, movies, userId, movies.size());
+        var items = ranking.items().stream()
                 .filter(item -> candidateIds.contains(item.movie().id()))
                 .filter(item -> !snapshot.ratingsByUser(userId).containsKey(item.movie().id()))
                 .filter(item -> seen.add(item.movie().id()))
                 .limit(limit)
                 .toList();
-        return new RecommendationResult(userId, method, snapshot.revision(), items);
+        return new RecommendationResult(userId, method, snapshot.revision(), ranking.modelRevision(), items);
     }
 
     private List<Movie> loadCatalogue() {
