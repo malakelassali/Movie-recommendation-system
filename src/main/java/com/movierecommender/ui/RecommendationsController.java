@@ -1,6 +1,7 @@
 package com.movierecommender.ui;
 
 import com.movierecommender.domain.Movie;
+import com.movierecommender.service.MatrixFactorizationStrategy.ModelUnavailableException;
 import com.movierecommender.domain.User;
 import com.movierecommender.service.MovieMedia;
 import com.movierecommender.service.RecommendationItem;
@@ -79,7 +80,7 @@ public final class RecommendationsController {
     }
 
     @FXML
-    private void refresh() {
+    void refresh() {
         long version = ++requestVersion;
         if (!active) {
             return;
@@ -107,14 +108,22 @@ public final class RecommendationsController {
             }
             refreshRecommendationsButton.setDisable(false);
             if (error != null) {
-                recommendationStatus.setText("Could not load recommendations. Use Refresh to retry.");
+                var cause = error.getCause();
+                recommendationStatus.setText(cause instanceof ModelUnavailableException
+                        ? cause.getMessage()
+                        : "Could not load recommendations. Use Refresh to retry.");
                 return;
             }
             recommendationCards.getChildren().setAll(result.items().stream()
                     .map(item -> card(item, result)).toList());
-            recommendationStatus.setText(result.items().isEmpty()
-                    ? "No unseen recommendations available. Add community ratings in Profiles or try another profile."
-                    : result.items().size() + " movies · Ratings snapshot " + result.ratingsRevision());
+            String status = result.items().isEmpty()
+                    ? "No unseen recommendations available."
+                    : result.items().size() + " movies | Ratings revision " + result.ratingsRevision();
+            if (result.staleModel()) {
+                status += "\nModel trained on revision " + result.modelRevision()
+                        + ". Ratings changed. Open Training to retrain.";
+            }
+            recommendationStatus.setText(status);
         }));
     }
 
@@ -178,7 +187,7 @@ public final class RecommendationsController {
             label.setWrapText(true);
             explanationFacts.getChildren().add(label);
         }
-        var source = new Label(result.method() + " · Ratings snapshot " + result.ratingsRevision());
+        var source = new Label(result.method() + " | Model ratings revision " + result.modelRevision());
         source.getStyleClass().add("muted");
         explanationFacts.getChildren().add(source);
         explanationPane.setVisible(true);

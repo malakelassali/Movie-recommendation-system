@@ -2,6 +2,8 @@ package com.movierecommender.ui;
 
 import com.movierecommender.dao.RatingChange;
 import com.movierecommender.domain.Movie;
+import com.movierecommender.data.RatingSnapshotLoader;
+import com.movierecommender.recommendation.MatrixFactorizationRecommender;
 import com.movierecommender.service.CatalogueService;
 import com.movierecommender.service.MovieMedia;
 import com.movierecommender.service.ProfileService;
@@ -41,6 +43,10 @@ public final class ShellController {
     private final RecommendationService recommendations;
     private RecommendationsController recommendationsController;
     @FXML private StackPane recommendationsPane;
+    @FXML private StackPane trainingPane;
+    @FXML private StackPane evaluationPane;
+    private final RatingSnapshotLoader snapshots;
+    private final java.util.function.Consumer<MatrixFactorizationRecommender> publishModel;
 
     private final ProfileSession session = new ProfileSession();
 
@@ -83,13 +89,17 @@ public final class ShellController {
             TmdbPosterService posters,
             Executor workers,
             ProfileService profiles,
-            RecommendationService recommendations
+            RecommendationService recommendations,
+            RatingSnapshotLoader snapshots,
+            java.util.function.Consumer<MatrixFactorizationRecommender> publishModel
     ) {
         this.catalogue = catalogue;
         this.posters = posters;
         this.workers = workers;
         this.profiles = profiles;
         this.recommendations = recommendations;
+        this.snapshots = snapshots;
+        this.publishModel = publishModel;
     }
 
     @FXML
@@ -108,6 +118,20 @@ public final class ShellController {
         } catch (IOException error) {
             throw new IllegalStateException("Could not load recommendations", error);
         }
+        var trainingLoader = new FXMLLoader(getClass().getResource(
+                "/com/movierecommender/ui/training.fxml"));
+        trainingLoader.setController(new TrainingController(snapshots, workers, model -> {
+            publishModel.accept(model);
+            recommendationsController.refresh();
+        }));
+        try {
+            trainingPane.getChildren().setAll((Node) trainingLoader.load());
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not load training", error);
+        }
+
+        evaluationPane.getChildren().setAll(new EvaluationView(workers));
+
         var profileLoader = new FXMLLoader(getClass().getResource(
                 "/com/movierecommender/ui/profiles.fxml"
         ));
@@ -172,12 +196,20 @@ public final class ShellController {
                     profilesPane.setVisible(selectingProfile);
                     profilesPane.setManaged(selectingProfile);
 
+                    boolean training = selected.getUserData().equals("Training");
+                    trainingPane.setVisible(training);
+                    trainingPane.setManaged(training);
+
+                    boolean evaluating = selected.getUserData().equals("Evaluation");
+                    evaluationPane.setVisible(evaluating);
+                    evaluationPane.setManaged(evaluating);
+
                     placeholderPane.setVisible(
-                            !browsing && !selectingProfile && !recommending
+                            !browsing && !selectingProfile && !recommending && !training && !evaluating
                     );
 
                     placeholderPane.setManaged(
-                            !browsing && !selectingProfile && !recommending
+                            !browsing && !selectingProfile && !recommending && !training && !evaluating
                     );
 
                     pageTitle.setText(

@@ -14,7 +14,7 @@
                         onAction="#refresh" styleClass="primary-button"/>
                 <Button text="Choose profile" onAction="#selectProfile"/>
             </HBox>
-            <Label text="Choose community scores or recommendations based on users with similar ratings. Item-based and matrix-factorization methods will be connected later."
+            <Label text="Choose community scores or recommendations based on similar users or movies."
                    styleClass="muted" wrapText="true"/>
             <Label fx:id="recommendationStatus" wrapText="true"/>
             <VBox fx:id="explanationPane" spacing="12" styleClass="explanation-panel"
