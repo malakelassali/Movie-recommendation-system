@@ -4,10 +4,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-/**
- * Hands out one short-lived connection per operation. Connections are always closed, and every
- * SQLException leaves this class as a RepositoryException with an actionable message.
- */
+
 public final class Database {
 
     @FunctionalInterface
@@ -26,12 +23,10 @@ public final class Database {
         this(() -> DriverManager.getConnection(config.url(), config.user(), config.password()));
     }
 
-    /** Lets tests supply (and observe) their own connections. */
     public Database(ConnectionSource source) {
         this.source = source;
     }
 
-    /** Runs read-only work on its own connection. */
     public <T> T read(String action, SqlWork<T> work) {
         try (Connection connection = source.open()) {
             return work.run(connection);
@@ -40,12 +35,20 @@ public final class Database {
         }
     }
 
-    /**
-     * Runs work in one transaction: commit on success, rollback on any failure.
-     * RuntimeExceptions thrown by the work (e.g. validation) propagate unchanged after rollback.
-     */
+
     public <T> T inTransaction(String action, SqlWork<T> work) {
+        return run(action, work, null);
+    }
+
+    public <T> T inSnapshot(String action, SqlWork<T> work) {
+        return run(action, work, Connection.TRANSACTION_REPEATABLE_READ);
+    }
+
+    private <T> T run(String action, SqlWork<T> work, Integer isolationLevel) {
         try (Connection connection = source.open()) {
+            if (isolationLevel != null) {
+                connection.setTransactionIsolation(isolationLevel);
+            }
             connection.setAutoCommit(false);
             try {
                 T result = work.run(connection);

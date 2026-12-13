@@ -55,23 +55,8 @@ as the project SDK, and run the commands in the project-root terminal.
 
 The Catalogue screen shows twelve sample movies using the existing Movie record.
 Search by title, filter by genre, and use Previous/Next to navigate pages.
-Profiles supports profile creation, selection and star ratings. For you shows
-baseline and user-based recommendations. Training and Evaluation are placeholders.
-
-### Save profiles and ratings across restarts
-
-Follow [the MovieLens import guide](importing-movielens.md) to configure the
-local MySQL database and import MovieLens 100K before creating the first profile.
-Launch from the project root. With db.properties present, the window title ends
-in MySQL. Ratings and recommendation inputs use the same database. The twelve
-displayed movie IDs refer to MovieLens 100K, so use the actual import for the UI.
-
-With no settings file, the title says session-only demo and profiles last until
-the app closes. A configured database failure does not switch to demo storage.
-
-To check persistence, create a profile and save a rating. Close the window,
-launch again and select that profile. Change the stars for the same movie and
-check that the distinct movie count stays the same.
+Profiles, Recommendations, Training and Evaluation currently provide navigation
+destinations with placeholders. Their full workflows belong to later C tasks.
 
 MovieApplication is the composition point: it creates the fake CatalogueService,
 injects it into ShellController, loads shell.fxml, and applies application.css.

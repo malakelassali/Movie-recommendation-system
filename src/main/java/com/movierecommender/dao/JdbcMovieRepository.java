@@ -100,7 +100,7 @@ public final class JdbcMovieRepository implements MovieRepository {
     }
 
     /** One query for all movies on the page, so genres never cost one query per movie. */
-    private static Map<Integer, List<String>> loadGenres(Connection connection, Collection<Integer> movieIds)
+    static Map<Integer, List<String>> loadGenres(Connection connection, Collection<Integer> movieIds)
             throws SQLException {
         if (movieIds.isEmpty()) {
             return Map.of();
