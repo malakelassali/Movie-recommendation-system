@@ -44,6 +44,7 @@ public final class ShellController {
     private RecommendationsController recommendationsController;
     @FXML private StackPane recommendationsPane;
     @FXML private StackPane trainingPane;
+    @FXML private StackPane evaluationPane;
     private final RatingSnapshotLoader snapshots;
     private final java.util.function.Consumer<MatrixFactorizationRecommender> publishModel;
 
@@ -129,6 +130,8 @@ public final class ShellController {
             throw new IllegalStateException("Could not load training", error);
         }
 
+        evaluationPane.getChildren().setAll(new EvaluationView(workers));
+
         var profileLoader = new FXMLLoader(getClass().getResource(
                 "/com/movierecommender/ui/profiles.fxml"
         ));
@@ -197,12 +200,16 @@ public final class ShellController {
                     trainingPane.setVisible(training);
                     trainingPane.setManaged(training);
 
+                    boolean evaluating = selected.getUserData().equals("Evaluation");
+                    evaluationPane.setVisible(evaluating);
+                    evaluationPane.setManaged(evaluating);
+
                     placeholderPane.setVisible(
-                            !browsing && !selectingProfile && !recommending && !training
+                            !browsing && !selectingProfile && !recommending && !training && !evaluating
                     );
 
                     placeholderPane.setManaged(
-                            !browsing && !selectingProfile && !recommending && !training
+                            !browsing && !selectingProfile && !recommending && !training && !evaluating
                     );
 
                     pageTitle.setText(
