@@ -10,4 +10,14 @@ public interface RecommendationStrategy {
     String name();
     List<RecommendationItem> recommend(RatingSnapshot snapshot, List<Movie> catalogue,
                                        int userId, int limit);
+
+    default Ranking rank(RatingSnapshot snapshot, List<Movie> catalogue, int userId, int limit) {
+        return new Ranking(snapshot.revision(), recommend(snapshot, catalogue, userId, limit));
+    }
+
+    record Ranking(long modelRevision, List<RecommendationItem> items) {
+        public Ranking {
+            items = List.copyOf(items);
+        }
+    }
 }

@@ -1,12 +1,14 @@
 package com.movierecommender.service;
 
 import com.movierecommender.recommendation.ItemSimilarityConfig;
+import com.movierecommender.recommendation.MatrixFactorizationRecommender;
 import com.movierecommender.recommendation.TrainingConfig;
 import com.movierecommender.recommendation.similarity.CosineSimilarity;
 import com.movierecommender.recommendation.similarity.PearsonSimilarity;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 // Factory: register the available recommendation methods.
 public final class RecommendationMethods {
@@ -19,6 +21,14 @@ public final class RecommendationMethods {
         return create(models, EVALUATED_TRAINING, 0);
     }
 
+    public static TrainingConfig trainingConfig() {
+        return EVALUATED_TRAINING;
+    }
+
+    public static List<RecommendationStrategy> withTrainedModel(Supplier<MatrixFactorizationRecommender> models) {
+        return register(new MatrixFactorizationStrategy(models), EVALUATED_TRAINING.fallbackSmoothing(), 0);
+    }
+
     public static List<RecommendationStrategy> defaults(MatrixFactorizationModelStore models, TrainingConfig training) {
         Objects.requireNonNull(training);
         return create(models, training, training.fallbackSmoothing());
@@ -28,7 +38,12 @@ public final class RecommendationMethods {
                                                        TrainingConfig training, double baselineSmoothing) {
         Objects.requireNonNull(models);
         Objects.requireNonNull(training);
-        double smoothing= training.fallbackSmoothing();
+        return register(new MatrixFactorizationRecommendationStrategy("Matrix factorization", models, training),
+                training.fallbackSmoothing(), baselineSmoothing);
+    }
+
+    private static List<RecommendationStrategy> register(RecommendationStrategy factors,
+                                                         double smoothing, double baselineSmoothing) {
         var similarities= new ItemSimilarityStore();
         return List.of(new BaselineRecommendationStrategy(baselineSmoothing),
                 new UserBasedRecommendationStrategy("User-based cosine", new CosineSimilarity(), 20, 2, smoothing),
@@ -37,6 +52,6 @@ public final class RecommendationMethods {
                         new ItemSimilarityConfig(ItemSimilarityConfig.Metric.COSINE, 100, 2), 20, smoothing, similarities),
                 new ItemBasedRecommendationStrategy("Item-based Pearson",
                         new ItemSimilarityConfig(ItemSimilarityConfig.Metric.PEARSON, 100, 2), 20, smoothing, similarities),
-                new MatrixFactorizationRecommendationStrategy("Matrix factorization", models, training));
+                factors);
     }
 }

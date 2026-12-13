@@ -6,6 +6,7 @@ import com.movierecommender.service.MovieMedia;
 import com.movierecommender.service.RecommendationItem;
 import com.movierecommender.service.RecommendationResult;
 import com.movierecommender.service.RecommendationService;
+import com.movierecommender.service.MatrixFactorizationStrategy.ModelUnavailableException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -81,7 +82,7 @@ public final class RecommendationsController {
     }
 
     @FXML
-    private void refresh() {
+    void refresh() {
         long version = ++requestVersion;
         if (!active) {
             return;
@@ -109,15 +110,22 @@ public final class RecommendationsController {
             }
             refreshRecommendationsButton.setDisable(false);
             if (error != null) {
-                recommendationStatus.setText("Could not load recommendations. Use Refresh to retry.");
+                var cause = error.getCause() == null ? error : error.getCause();
+                recommendationStatus.setText(cause instanceof ModelUnavailableException
+                        ? cause.getMessage() : "Could not load recommendations. Use Refresh to retry.");
                 return;
             }
             recommendationCards.getChildren().setAll(result.items().stream()
                     .map(item -> card(item, result)).toList());
-            recommendationStatus.setText(result.items().isEmpty()
+            String status = result.items().isEmpty()
                     ? "No unseen recommendations available. Add community ratings in Profiles or try another profile."
                     : result.items().size() + " movies · Ratings snapshot " + result.ratingsRevision()
-                            + (result.isStale() ? " · Based on older ratings" : ""));
+                            + (result.isStale() ? " · Based on older ratings" : "");
+            if (result.staleModel() && result.method().equals("Matrix factorization")) {
+                status += "\nModel trained on revision " + result.modelRevision()
+                        + ". Ratings changed. Open Training to retrain.";
+            }
+            recommendationStatus.setText(status);
         }));
     }
 

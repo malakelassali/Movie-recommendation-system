@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Movie Room" Language="1033" Version="$(var.PackageVersion)"
+           Manufacturer="Movie Room Team" UpgradeCode="F1B6D0DF-8A10-4B53-AE5E-21F9CED3A709">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Movie Room is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLFOLDER" Name="MovieRoomApp" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="MovieRoomShortcut" Guid="9711B793-6114-41F3-B112-FE0E0550B353">
+          <Shortcut Id="LaunchMovieRoom" Name="Movie Room" Target="[INSTALLFOLDER]MovieRoom.cmd"
+                    WorkingDirectory="INSTALLFOLDER" />
+          <RegistryValue Root="HKCU" Key="Software\MovieRoom" Name="Shortcut" Type="integer"
+                         Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="MovieRoom" Title="Movie Room" Level="1">
+      <ComponentGroupRef Id="MovieRoomFiles" />
+      <ComponentRef Id="MovieRoomShortcut" />
+    </Feature>
+  </Product>
+</Wix>

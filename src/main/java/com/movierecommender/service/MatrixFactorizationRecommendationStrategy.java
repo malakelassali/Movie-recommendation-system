@@ -50,30 +50,37 @@ public final class MatrixFactorizationRecommendationStrategy implements Recommen
 
     @Override
     public List<RecommendationItem> recommend(RatingSnapshot snapshot, List<Movie> catalogue, int userId, int limit) {
+        return rank(snapshot, catalogue, userId, limit).items();
+    }
+
+    @Override
+    public Ranking rank(RatingSnapshot snapshot, List<Movie> catalogue, int userId, int limit) {
         Objects.requireNonNull(snapshot);
         Objects.requireNonNull(catalogue);
         if (userId <= 0 || limit < 0) {
             throw new IllegalArgumentException("User ID must be positive and limit nonnegative");
         }
         if (limit == 0 || snapshot.globalMean().isEmpty()) {
-            return List.of();
+            return new Ranking(snapshot.revision(), List.of());
         }
         var movies= catalogue.stream().filter(movie -> !snapshot.ratingsByUser(userId).containsKey(movie.id()))
                 .collect(Collectors.toMap(Movie::id, Function.identity()));
         if (movies.isEmpty()) {
-            return List.of();
+            return new Ranking(snapshot.revision(), List.of());
         }
         var model= Objects.requireNonNull(models.apply(snapshot)).filter(value -> !value.cancelled());
         if (model.isEmpty()) {
-            return new PopularityBaseline(snapshot, smoothing).recommend(userId, movies.keySet(), limit).stream()
+            var items= new PopularityBaseline(snapshot, smoothing).recommend(userId, movies.keySet(), limit).stream()
                     .map(score -> new RecommendationItem(movies.get(score.movieId()), score,
                             ExplanationFormatter.format(Explanation.untrained(name, userId, score.movieId(), snapshot,
                                     OptionalDouble.of(score.predictedRating()))))).toList();
+            return new Ranking(snapshot.revision(), items);
         }
-        return model.orElseThrow().recommendWithExplanations(userId, movies.keySet(), limit).stream()
+        var items= model.orElseThrow().recommendWithExplanations(userId, movies.keySet(), limit).stream()
                 .map(prediction -> new RecommendationItem(movies.get(prediction.movieId()),
                         new ScoredMovie(prediction.movieId(), prediction.predictedRating().orElseThrow()),
                         ExplanationFormatter.format(Explanation.from(name, prediction)))).toList();
+        return new Ranking(model.orElseThrow().snapshotRevision(), items);
     }
 
     private static Function<RatingSnapshot, Optional<MatrixFactorizationRecommender>> autoTrain(

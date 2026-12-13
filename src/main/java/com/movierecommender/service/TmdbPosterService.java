@@ -14,9 +14,13 @@ import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.regex.Pattern;
 import java.util.concurrent.CompletableFuture;
 
 public final class TmdbPosterService implements AutoCloseable {
@@ -25,6 +29,11 @@ public final class TmdbPosterService implements AutoCloseable {
 
     private static final String IMAGE_URL =
             "https://image.tmdb.org/t/p/";
+
+    private static final Pattern TITLE_YEAR = Pattern.compile("\\s*\\((\\d{4})\\)\\s*$");
+    private static final Pattern ALTERNATE_TITLE = Pattern.compile("^(.+?)\\s*\\(([^()]+)\\)$");
+
+    record Lookup(String title, OptionalInt year) {}
 
     private final String token;
 
@@ -46,7 +55,42 @@ public final class TmdbPosterService implements AutoCloseable {
     public CompletableFuture<Optional<MovieMedia>> find(Movie movie) {
         Objects.requireNonNull(movie, "Movie must not be null");
 
+        var lookups = lookupsFor(movie);
+        var result = search(lookups.getFirst());
+
+        for (var lookup : lookups.subList(1, lookups.size())) {
+            result = result.thenCompose(match -> match.isPresent()
+                    ? CompletableFuture.completedFuture(match)
+                    : search(lookup));
+        }
+        return result;
+    }
+
+    static List<Lookup> lookupsFor(Movie movie) {
         String title = cleanTitle(movie.title());
+        var suffix = TITLE_YEAR.matcher(movie.title());
+        OptionalInt titleYear = suffix.find()
+                ? OptionalInt.of(Integer.parseInt(suffix.group(1)))
+                : movie.releaseYear();
+        var lookups = new LinkedHashSet<Lookup>();
+        lookups.add(new Lookup(title, movie.releaseYear()));
+        lookups.add(new Lookup(title, titleYear));
+
+        var alternate = ALTERNATE_TITLE.matcher(title);
+        if (alternate.matches()) {
+            for (int part : new int[]{2, 1}) {
+                String alias = cleanTitle(alternate.group(part));
+                if (!alias.isBlank()) {
+                    lookups.add(new Lookup(alias, titleYear));
+                    lookups.add(new Lookup(alias, movie.releaseYear()));
+                }
+            }
+        }
+        return List.copyOf(lookups);
+    }
+
+    private CompletableFuture<Optional<MovieMedia>> search(Lookup lookup) {
+        String title = lookup.title();
 
         String query = URLEncoder.encode(
                 title,
@@ -58,9 +102,9 @@ public final class TmdbPosterService implements AutoCloseable {
                 + "&include_adult=false"
                 + "&language=en-US";
 
-        if (movie.releaseYear().isPresent()) {
+        if (lookup.year().isPresent()) {
             url += "&primary_release_year="
-                    + movie.releaseYear().getAsInt();
+                    + lookup.year().getAsInt();
         }
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
@@ -81,13 +125,12 @@ public final class TmdbPosterService implements AutoCloseable {
                 );
             }
 
-            return selectMatch(movie, title, response.body());
+            return selectMatch(lookup, response.body());
         });
     }
 
     private Optional<MovieMedia> selectMatch(
-            Movie movie,
-            String title,
+            Lookup lookup,
             String responseBody
     ) {
         JsonObject response = JsonParser.parseString(responseBody)
@@ -105,16 +148,16 @@ public final class TmdbPosterService implements AutoCloseable {
             JsonObject candidate = element.getAsJsonObject();
 
             boolean matchingTitle =
-                    normalize(title).equals(
+                    normalize(lookup.title()).equals(
                             normalize(text(candidate, "title"))
                     )
-                            || normalize(title).equals(
+                            || normalize(lookup.title()).equals(
                             normalize(text(candidate, "original_title"))
                     );
 
-            boolean matchingYear = movie.releaseYear().isEmpty()
+            boolean matchingYear = lookup.year().isEmpty()
                     || text(candidate, "release_date").startsWith(
-                    movie.releaseYear().getAsInt() + "-"
+                    lookup.year().getAsInt() + "-"
             );
 
             if (matchingTitle && matchingYear) {

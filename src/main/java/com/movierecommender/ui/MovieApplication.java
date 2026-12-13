@@ -2,9 +2,13 @@ package com.movierecommender.ui;
 
 import com.movierecommender.service.FakeCatalogueService;
 import com.movierecommender.service.RecommendationService;
-import com.movierecommender.service.MatrixFactorizationModelStore;
 import com.movierecommender.service.RecommendationMethods;
 import com.movierecommender.dao.Database;
+import com.movierecommender.dao.JdbcMovieRepository;
+import com.movierecommender.service.CatalogueService;
+import com.movierecommender.service.JdbcCatalogueService;
+import com.movierecommender.recommendation.MatrixFactorizationRecommender;
+import java.util.concurrent.atomic.AtomicReference;
 import com.movierecommender.dao.DbConfig;
 import com.movierecommender.dao.JdbcUserRepository;
 import com.movierecommender.dao.JdbcRatingRepository;
@@ -48,26 +52,31 @@ public final class MovieApplication extends Application {
                 && Files.notExists(Path.of(DbConfig.DEFAULT_FILE));
         RepositoryProfileService profiles;
         RatingSnapshotLoader snapshots;
+        CatalogueService catalogue;
         if (demo) {
             var store = new InMemoryProfileRepository();
             profiles = new RepositoryProfileService(store, store);
             snapshots = store;
+            catalogue = new FakeCatalogueService();
         } else {
             var database = new Database(DbConfig.loadDefault());
             profiles = new RepositoryProfileService(
                     new JdbcUserRepository(database), new JdbcRatingRepository(database));
             snapshots = new JdbcRatingSnapshotLoader(database);
+            catalogue = new JdbcCatalogueService(database, new JdbcMovieRepository(database));
         }
 
-        var catalogue = new FakeCatalogueService();
+        var trainedModel = new AtomicReference<MatrixFactorizationRecommender>();
         var recommendations = new RecommendationService(catalogue, snapshots,
-                RecommendationMethods.defaults(new MatrixFactorizationModelStore()));
+                RecommendationMethods.withTrainedModel(trainedModel::get));
         loader.setController(new ShellController(
                 catalogue,
                 posters,
                 workers,
                 profiles,
-                recommendations
+                recommendations,
+                snapshots,
+                trainedModel::set
         ));
 
         var scene = new Scene(loader.load(), 1280, 900);
