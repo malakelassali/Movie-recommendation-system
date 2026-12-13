@@ -35,3 +35,6 @@ Download [MovieLens 100K](https://grouplens.org/datasets/movielens/100k/) and pu
 ```
 
 Results are saved as JSON and CSV in `target/evaluation`. Keep the dataset files local.
+
+Run `./mvnw test -Paccuracy` (`.\mvnw.cmd test -Paccuracy` on Windows) to check
+accuracy against our saved results. See [the results and check details](evaluation/README.md).
