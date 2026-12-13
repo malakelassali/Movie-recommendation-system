@@ -100,4 +100,54 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <id>accuracy</id>
+            <properties>
+                <accuracy.data>data/movielens/ml-100k</accuracy.data>
+                <accuracy.output>${project.build.directory}/accuracy</accuracy.output>
+                <accuracy.reference>${project.basedir}/evaluation/reference.json</accuracy.reference>
+                <accuracy.rmseIncrease>0.000001</accuracy.rmseIncrease>
+                <accuracy.precisionDrop>0.000001</accuracy.precisionDrop>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>evaluate-accuracy</id>
+                                <phase>test</phase>
+                                <goals><goal>java</goal></goals>
+                                <configuration>
+                                    <mainClass>com.movierecommender.evaluation.EvaluationCli</mainClass>
+                                    <arguments>
+                                        <argument>${accuracy.data}</argument>
+                                        <argument>${accuracy.output}</argument>
+                                        <argument>42</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>check-accuracy</id>
+                                <phase>test</phase>
+                                <goals><goal>java</goal></goals>
+                                <configuration>
+                                    <mainClass>com.movierecommender.evaluation.AccuracyCheckCli</mainClass>
+                                    <arguments>
+                                        <argument>${accuracy.reference}</argument>
+                                        <argument>${accuracy.output}/evaluation.json</argument>
+                                        <argument>${accuracy.rmseIncrease}</argument>
+                                        <argument>${accuracy.precisionDrop}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
