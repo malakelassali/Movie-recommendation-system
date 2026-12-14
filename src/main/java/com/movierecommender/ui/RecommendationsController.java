@@ -22,6 +22,8 @@ import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Text;
 
 // MVC controller: show recommendations and explanations.
 public final class RecommendationsController {
@@ -40,10 +42,6 @@ public final class RecommendationsController {
     @FXML private Label recommendationContext;
     @FXML private FlowPane recommendationCards;
     @FXML private Button refreshRecommendationsButton;
-    @FXML private VBox explanationPane;
-    @FXML private Label explanationTitle;
-    @FXML private Label explanationSummary;
-    @FXML private VBox explanationFacts;
 
     public RecommendationsController(RecommendationService recommendations, ProfileSession session,
                                      Executor workers, Consumer<Movie> showDetails,
@@ -88,8 +86,6 @@ public final class RecommendationsController {
             return;
         }
         recommendationCards.getChildren().clear();
-        explanationPane.setVisible(false);
-        explanationPane.setManaged(false);
         User user = session.activeUser();
         if (user == null) {
             recommendationStatus.setText("Choose or create a profile to see recommendations.");
@@ -123,7 +119,7 @@ public final class RecommendationsController {
                             + (result.isStale() ? " · Based on older ratings" : "");
             if (result.staleModel() && result.method().equals("Matrix factorization")) {
                 status += "\nModel trained on revision " + result.modelRevision()
-                        + ". Ratings changed. Open Training to retrain.";
+                        + ". Ratings changed. See Training for progress or to retrain.";
             }
             recommendationStatus.setText(status);
         }));
@@ -149,9 +145,11 @@ public final class RecommendationsController {
         var title = new Label(movie.title());
         title.setWrapText(true);
         title.getStyleClass().add("movie-title");
-        var score = new Label(String.format(Locale.ROOT, "Estimated rating: %.2f / 5",
-                item.score().predictedRating()));
-        score.getStyleClass().add("estimated-score");
+        title.setMinHeight(54);
+        title.setPrefHeight(54);
+        title.setMaxHeight(54);
+        title.setAlignment(javafx.geometry.Pos.TOP_LEFT);
+        title.setTooltip(new Tooltip(movie.title()));
         var evidence = new Label(item.explanation().fallback()
                 ? "Community-rating fallback" : result.method());
         if (result.isStale(item)) {
@@ -159,10 +157,16 @@ public final class RecommendationsController {
         }
         evidence.setWrapText(true);
         evidence.getStyleClass().add("muted");
+        evidence.setMinHeight(42);
+        evidence.setPrefHeight(42);
+        evidence.setMaxHeight(42);
+        evidence.setAlignment(javafx.geometry.Pos.TOP_LEFT);
         var why = new Button("Why this movie?");
         why.setOnAction(event -> showExplanation(item, result));
-        var card = new VBox(10, details, title, score, evidence, why);
-        card.setPrefWidth(200);
+        var card = new VBox(8, details, title, evidence, why,
+                new Label("Estimated rating"), estimatedStars(item.score().predictedRating()));
+        card.setPrefWidth(218);
+        card.setMaxWidth(218);
 
         mediaSource.apply(movie).whenComplete((media, error) -> Platform.runLater(() -> {
             if (error != null || media.isEmpty() || media.get().posterUrl().isEmpty()) {
@@ -183,10 +187,31 @@ public final class RecommendationsController {
         return card;
     }
 
+    private HBox estimatedStars(double score) {
+        var row = new HBox(4);
+        row.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        row.setAccessibleText(String.format(Locale.ROOT, "Estimated rating %.2f out of 5", score));
+        Tooltip.install(row, new Tooltip(row.getAccessibleText()));
+        for (int index = 0; index < 5; index++) {
+            var empty = new Text("★");
+            empty.getStyleClass().add("estimated-star-empty");
+            var foreground = new Text("★");
+            foreground.getStyleClass().add("estimated-star-filled");
+            var filled = new StackPane(foreground);
+            double fraction = Math.clamp(score - index, 0, 1);
+            var clip = new Rectangle();
+            clip.widthProperty().bind(filled.widthProperty().multiply(fraction));
+            clip.heightProperty().bind(filled.heightProperty());
+            filled.setClip(clip);
+            row.getChildren().add(new StackPane(empty, filled));
+        }
+        return row;
+    }
+
     private void showExplanation(RecommendationItem item, RecommendationResult result) {
-        explanationTitle.setText("Why " + item.movie().title() + "?");
-        explanationSummary.setText(item.explanation().summary());
-        explanationFacts.getChildren().clear();
+        var summary = new Label(item.explanation().summary());
+        summary.setWrapText(true);
+        var explanationFacts = new VBox(10, summary);
         for (String fact : item.explanation().facts()) {
             var label = new Label(fact);
             label.setWrapText(true);
@@ -205,7 +230,21 @@ public final class RecommendationsController {
                 + (result.isStale(item) ? " · Latest ratings " + result.latestRatingsRevision() : ""));
         source.getStyleClass().add("muted");
         explanationFacts.getChildren().add(source);
-        explanationPane.setVisible(true);
-        explanationPane.setManaged(true);
+        source.setWrapText(true);
+        var scroll = new ScrollPane(explanationFacts);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportHeight(300);
+        var dialog = new Dialog<Void>();
+        var owner = recommendationCards.getScene().getWindow();
+        dialog.initOwner(owner);
+        dialog.setTitle("Why this movie?");
+        dialog.setHeaderText(item.movie().title());
+        dialog.setResizable(true);
+        var pane = dialog.getDialogPane();
+        pane.setPrefWidth(Math.min(680, owner.getWidth() - 64));
+        pane.setContent(scroll);
+        pane.getButtonTypes().add(ButtonType.CLOSE);
+        pane.getStylesheets().add(getClass().getResource("application.css").toExternalForm());
+        dialog.show();
     }
 }

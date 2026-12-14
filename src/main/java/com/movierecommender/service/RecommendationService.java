@@ -2,6 +2,8 @@ package com.movierecommender.service;
 
 import com.movierecommender.data.RatingSnapshotLoader;
 import com.movierecommender.domain.Movie;
+import com.movierecommender.recommendation.PopularityBaseline;
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -63,6 +65,17 @@ public final class RecommendationService {
                 .toList();
         return new RecommendationResult(userId, method, snapshot.revision(), latest.revision(),
                 ranking.modelRevision(), items);
+    }
+
+    public List<Movie> topMovies(int limit) {
+        var snapshot = snapshots.load();
+        var baseline = new PopularityBaseline(snapshot, 10);
+        return loadCatalogue().stream()
+                .filter(movie -> snapshot.movieRatingCount(movie.id()) > 0)
+                .sorted(Comparator.comparingDouble((Movie movie) -> baseline.predict(movie.id()).orElseThrow())
+                        .reversed().thenComparingInt(Movie::id))
+                .limit(limit)
+                .toList();
     }
 
     private List<Movie> loadCatalogue() {

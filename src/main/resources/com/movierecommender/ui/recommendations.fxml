@@ -17,12 +17,6 @@
             <Label text="Choose community scores or recommendations based on similar users or movies."
                    styleClass="muted" wrapText="true"/>
             <Label fx:id="recommendationStatus" wrapText="true"/>
-            <VBox fx:id="explanationPane" spacing="12" styleClass="explanation-panel"
-                  visible="false" managed="false">
-                <Label fx:id="explanationTitle" styleClass="onboarding-title" wrapText="true"/>
-                <Label fx:id="explanationSummary" wrapText="true"/>
-                <VBox fx:id="explanationFacts" spacing="8"/>
-            </VBox>
             <FlowPane fx:id="recommendationCards" hgap="26" vgap="28"/>
         </VBox>
     </content>

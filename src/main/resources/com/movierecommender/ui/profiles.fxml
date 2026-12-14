@@ -4,6 +4,7 @@
 <?import javafx.scene.layout.*?>
 
 <ScrollPane xmlns:fx="http://javafx.com/fxml/1"
+            fx:id="profilesScroll"
             fitToWidth="true"
             hbarPolicy="NEVER">
 
@@ -75,6 +76,13 @@
             <FlowPane fx:id="onboardingCards"
                       hgap="20"
                       vgap="20"/>
+
+            <HBox spacing="12" alignment="CENTER_RIGHT">
+                <Button fx:id="previousMoviesButton" text="Previous"
+                        onAction="#previousMovies" disable="true"/>
+                <Button fx:id="nextMoviesButton" text="Next"
+                        onAction="#nextMovies" disable="true"/>
+            </HBox>
         </VBox>
     </content>
 </ScrollPane>

@@ -243,3 +243,16 @@
     -fx-background-color: #191f2a;
     -fx-background-radius: 8;
 }
+
+.estimated-star-empty,
+.estimated-star-filled {
+    -fx-font-size: 23px;
+}
+
+.estimated-star-empty {
+    -fx-fill: #566071;
+}
+
+.estimated-star-filled {
+    -fx-fill: #ffc667;
+}

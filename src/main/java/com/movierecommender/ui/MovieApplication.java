@@ -26,6 +26,7 @@ import java.util.concurrent.Executors;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 public final class MovieApplication extends Application {
@@ -86,10 +87,21 @@ public final class MovieApplication extends Application {
         ).toExternalForm());
 
         stage.setTitle(demo ? "Movie Room - session-only demo" : "Movie Room - MySQL");
-        stage.setMinWidth(940);
-        stage.setMinHeight(680);
+        var workArea = Screen.getPrimary().getVisualBounds();
+        stage.setMinWidth(Math.min(940, workArea.getWidth()));
+        stage.setMinHeight(Math.min(680, workArea.getHeight()));
+        stage.setMaxWidth(workArea.getWidth());
+        stage.setMaxHeight(workArea.getHeight());
         stage.setScene(scene);
         stage.show();
+
+        // Fit the decorated window inside the desktop area above the taskbar.
+        stage.setWidth(Math.min(stage.getWidth(), workArea.getWidth()));
+        stage.setHeight(Math.min(stage.getHeight(), workArea.getHeight()));
+        stage.setX(workArea.getMinX() + (workArea.getWidth() - stage.getWidth()) / 2);
+        stage.setY(workArea.getMinY() + (workArea.getHeight() - stage.getHeight()) / 2);
+        stage.setMaxWidth(Double.MAX_VALUE);
+        stage.setMaxHeight(Double.MAX_VALUE);
     }
 
     @Override

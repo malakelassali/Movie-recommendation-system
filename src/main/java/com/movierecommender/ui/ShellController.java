@@ -65,6 +65,12 @@ public final class ShellController {
     private int offset;
     private long requestVersion;
     private Movie featured;
+    private long picksVersion;
+    private boolean canFeaturePick = true;
+
+    @FXML private VBox discoverPicks;
+    @FXML private Label discoverPicksTitle;
+    @FXML private FlowPane discoverPicksCards;
 
     @FXML private StackPane profilesPane;
     @FXML private Label activeProfileLabel;
@@ -124,10 +130,11 @@ public final class ShellController {
         }
         var trainingLoader = new FXMLLoader(getClass().getResource(
                 "/com/movierecommender/ui/training.fxml"));
-        trainingLoader.setController(new TrainingController(snapshots, workers, model -> {
+        var trainingController = new TrainingController(snapshots, workers, model -> {
             publishModel.accept(model);
             recommendationsController.refresh();
-        }));
+        });
+        trainingLoader.setController(trainingController);
         try {
             trainingPane.getChildren().setAll((Node) trainingLoader.load());
         } catch (IOException error) {
@@ -158,12 +165,14 @@ public final class ShellController {
             );
         }
 
-        session.activeUserProperty().addListener(
-                (observable, previous, user) ->
-                        activeProfileLabel.setText(user == null
-                                ? "No profile selected"
-                                : user.displayName())
-        );
+        session.activeUserProperty().addListener((observable, previous, user) -> {
+            activeProfileLabel.setText(user == null ? "No profile selected" : user.displayName());
+            refreshDiscoverPicks();
+        });
+        session.lastSaveProperty().addListener((observable, previous, change) -> {
+            trainingController.trainAfterRating(change.ratingsRevision());
+            refreshDiscoverPicks();
+        });
 
         heroImage.fitWidthProperty().bind(hero.widthProperty());
         heroImage.fitHeightProperty().bind(hero.heightProperty());
@@ -173,7 +182,7 @@ public final class ShellController {
 
         imageStatus.setText(posters == null
                 ? "Set TMDB_READ_TOKEN in the launch terminal to enable real images."
-                : "Sample catalogue · Images from TMDB");
+                : "Images from TMDB");
 
         navigation.selectedToggleProperty().addListener(
                 (observable, previous, selected) -> {
@@ -227,7 +236,10 @@ public final class ShellController {
         );
 
         searchDelay.setOnFinished(
-                event -> refreshCatalogue()
+                event -> {
+                    refreshCatalogue();
+                    refreshDiscoverPicks();
+                }
         );
 
         searchField.textProperty().addListener(
@@ -238,6 +250,9 @@ public final class ShellController {
                     previousButton.setDisable(true);
                     nextButton.setDisable(true);
 
+                    if (!isUnfiltered()) {
+                        hideDiscoverPicks();
+                    }
                     searchDelay.playFromStart();
                 }
         );
@@ -247,6 +262,7 @@ public final class ShellController {
                     searchDelay.stop();
                     offset = 0;
                     refreshCatalogue();
+                    refreshDiscoverPicks();
                 }
         );
 
@@ -260,6 +276,7 @@ public final class ShellController {
         }));
 
         refreshCatalogue();
+        refreshDiscoverPicks();
     }
 
     @FXML
@@ -277,7 +294,52 @@ public final class ShellController {
     @FXML
     private void retrySearch() {
         refreshCatalogue();
+        refreshDiscoverPicks();
     }
+
+    private boolean isUnfiltered() {
+        return searchField.getText().isBlank() && genreFilter.getSelectionModel().getSelectedIndex() <= 0;
+    }
+
+    private void hideDiscoverPicks() {
+        picksVersion++;
+        discoverPicks.setVisible(false);
+        discoverPicks.setManaged(false);
+    }
+
+    private void refreshDiscoverPicks() {
+        hideDiscoverPicks();
+        if (!isUnfiltered()) {
+            return;
+        }
+        long version = picksVersion;
+        canFeaturePick = true;
+        var user = session.activeUser();
+        CompletableFuture.supplyAsync(() -> {
+            if (user != null && recommendations.availableMethods().contains("User-based Pearson")) {
+                var result = recommendations.recommend(user.id(), "User-based Pearson", PAGE_SIZE);
+                var personalized = result.items().stream().anyMatch(item -> !item.explanation().fallback());
+                if (personalized) {
+                    return new DiscoverSelection("Recommended for you",
+                            result.items().stream().map(item -> item.movie()).toList());
+                }
+            }
+            return new DiscoverSelection("Top movies", recommendations.topMovies(PAGE_SIZE));
+        }, workers).whenComplete((selection, error) -> Platform.runLater(() -> {
+            if (version != picksVersion || error != null || selection.movies().isEmpty()) {
+                return;
+            }
+            discoverPicksTitle.setText(selection.title());
+            discoverPicksCards.getChildren().setAll(selection.movies().stream().map(this::movieCard).toList());
+            discoverPicks.setManaged(true);
+            discoverPicks.setVisible(true);
+            if (canFeaturePick) {
+                feature(selection.movies().getFirst());
+            }
+        }));
+    }
+
+    private record DiscoverSelection(String title, List<Movie> movies) {}
 
     private void refreshCatalogue() {
         long version = ++requestVersion;
@@ -382,6 +444,7 @@ public final class ShellController {
         );
 
         button.setOnAction(event -> {
+            canFeaturePick = false;
             feature(movie);
             openDetails(movie);
         });
@@ -501,7 +564,7 @@ public final class ShellController {
     private void openDetails(Movie movie) {
         var description = new Label("Loading synopsis…");
         description.setWrapText(true);
-        description.setMaxWidth(500);
+        description.setMaxWidth(Double.MAX_VALUE);
 
         var genres = new Label(
                 year(movie) + " · "
@@ -547,6 +610,8 @@ public final class ShellController {
         dialog.setTitle("Movie details");
         dialog.setHeaderText(movie.title());
 
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(Math.min(720, dialog.getOwner().getWidth() - 64));
         dialog.getDialogPane().setContent(body);
 
         dialog.getDialogPane().getButtonTypes().add(
