@@ -27,6 +27,7 @@ public final class TrainingController {
     private final XYChart.Series<Number, Number> errors = new XYChart.Series<>();
 
     private AtomicBoolean cancellation;
+    private long queuedRevision = -1;
     private final Consumer<MatrixFactorizationRecommender> publishModel;
 
     @FXML private Button trainButton;
@@ -53,12 +54,18 @@ public final class TrainingController {
                 config.regularization(), config.seed()));
     }
 
+    void trainAfterRating(long revision) {
+        queuedRevision = Math.max(queuedRevision, revision);
+        train();
+    }
+
     @FXML
     private void train() {
         if (cancellation != null) {
             return;
         }
 
+        queuedRevision = -1;
         var stop = new AtomicBoolean();
         cancellation = stop;
         errors.getData().clear();
@@ -84,6 +91,7 @@ public final class TrainingController {
     @FXML
     private void cancel() {
         if (cancellation != null) {
+            queuedRevision = -1;
             cancellation.set(true);
             cancelButton.setDisable(true);
             status.setText("Cancelling training...");
@@ -106,16 +114,27 @@ public final class TrainingController {
         cancelButton.setDisable(true);
         if (stop.get() || (trained != null && trained.cancelled())) {
             status.setText("Training cancelled.");
+            if (queuedRevision >= 0) {
+                train();
+            }
             return;
         }
         if (failure != null) {
             Throwable cause = failure.getCause() == null ? failure : failure.getCause();
             status.setText("Training could not finish. " + cause.getMessage());
+            if (queuedRevision >= 0) {
+                train();
+            }
             return;
         }
         publishModel.accept(trained);
         status.setText("Training complete.");
         modelStatus.setText("Session model: ratings revision " + trained.snapshotRevision()
                 + ", epoch " + trained.selectedEpoch());
+        if (queuedRevision > trained.snapshotRevision()) {
+            train();
+        } else {
+            queuedRevision = -1;
+        }
     }
 }

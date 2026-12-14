@@ -141,6 +141,12 @@
                                           accessibleText="Filter by genre"/>
                             </HBox>
 
+                            <VBox fx:id="discoverPicks" spacing="14" visible="false" managed="false">
+                                <Label fx:id="discoverPicksTitle" styleClass="section-title"/>
+                                <FlowPane fx:id="discoverPicksCards" hgap="22" vgap="24"/>
+                                <Label text="All movies" styleClass="section-title"/>
+                            </VBox>
+
                             <FlowPane fx:id="movieCards"
                                       hgap="22"
                                       vgap="24"/>

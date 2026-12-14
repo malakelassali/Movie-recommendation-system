@@ -23,6 +23,8 @@ import javafx.util.StringConverter;
 
 // MVC controller: handle profiles and first ratings.
 public final class ProfilesController {
+    private static final int PAGE_SIZE = 24;
+
     private final ProfileService profiles;
     private final CatalogueService catalogue;
     private final ProfileSession session;
@@ -36,6 +38,9 @@ public final class ProfilesController {
 
     private List<Movie> candidates = List.of();
 
+    private int movieOffset;
+    private boolean hasNextPage;
+    private long movieRequest;
     private long countRequest;
     private boolean updatingProfiles;
 
@@ -47,6 +52,9 @@ public final class ProfilesController {
     @FXML private ProgressBar onboardingProgress;
     @FXML private FlowPane onboardingCards;
     @FXML private Label catalogueMessage;
+    @FXML private ScrollPane profilesScroll;
+    @FXML private Button previousMoviesButton;
+    @FXML private Button nextMoviesButton;
 
     public ProfilesController(
             ProfileService profiles,
@@ -268,26 +276,54 @@ public final class ProfilesController {
         loadCandidates();
     }
 
+    @FXML
+    private void previousMovies() {
+        loadCandidates(Math.max(0, movieOffset - PAGE_SIZE));
+    }
+
+    @FXML
+    private void nextMovies() {
+        loadCandidates(movieOffset + PAGE_SIZE);
+    }
+
     private void loadCandidates() {
+        loadCandidates(movieOffset);
+    }
+
+    private void loadCandidates(int requestedOffset) {
+        long request = ++movieRequest;
+        previousMoviesButton.setDisable(true);
+        nextMoviesButton.setDisable(true);
         catalogueMessage.setText("Loading movies to rate…");
 
         CompletableFuture.supplyAsync(
-                () -> catalogue.search("", "", 0, 24),
+                () -> catalogue.search("", "", requestedOffset, PAGE_SIZE + 1),
                 workers
         ).whenComplete((movies, error) -> Platform.runLater(() -> {
+            if (request != movieRequest) {
+                return;
+            }
+
             if (error == null) {
-                candidates = movies;
-
-                catalogueMessage.setText(movies.isEmpty()
-                        ? "No movies are available to rate."
-                        : "Rate movies you have seen.");
-
+                boolean changedPage = requestedOffset != movieOffset;
+                movieOffset = requestedOffset;
+                hasNextPage = movies.size() > PAGE_SIZE;
+                candidates = movies.stream().limit(PAGE_SIZE).toList();
+                catalogueMessage.setText(candidates.isEmpty()
+                        ? "No movies are available on this page."
+                        : "Movies " + (movieOffset + 1) + "–" + (movieOffset + candidates.size()));
                 renderCandidates();
+                if (changedPage) {
+                    profilesScroll.setVvalue(profilesScroll.getVmin());
+                }
             } else {
                 catalogueMessage.setText(
                         "Could not load movies. Use Reload movies to retry."
                 );
             }
+
+            previousMoviesButton.setDisable(movieOffset == 0);
+            nextMoviesButton.setDisable(!hasNextPage);
         }));
     }
 
