@@ -1,0 +1,127 @@
+@startuml
+title Movie Recommendation System
+caption Conceptual overview. Related services and repositories are grouped.
+hide empty members
+hide circle
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Desktop app" #EAF2FB {
+  class MovieApp <<JavaFX>> {
+    browseCatalogue()
+    selectProfile()
+    showRecommendations()
+    showTrainingAndEvaluation()
+  }
+  class ApplicationService {
+    searchMovies()
+    loadPoster()
+    saveRating()
+    getRecommendations()
+  }
+  MovieApp --> ApplicationService
+  note left of MovieApp
+    **MVC (JavaFX)**
+    View: shell.fxml
+    Controller: ShellController
+    Model: movie and catalogue data
+
+    **Observer**
+    ShellController listens for changes
+    to the search text and genre filter.
+  end note
+}
+
+package "Data" #F6F2E8 {
+  class User {
+    id
+    displayName
+  }
+  class Movie {
+    id
+    title
+    genres
+  }
+  class Rating {
+    stars : 1..5
+  }
+  class MovieLensImporter
+  class MovieDatabase <<Repository>> {
+    MovieRepository
+    UserRepository
+    RatingRepository
+  }
+  class RatingSnapshot {
+    {static} from(revision, observations) : RatingSnapshot
+    ratingsByUser()
+    ratingsByMovie()
+  }
+  note right of RatingSnapshot::from
+    Static factory method
+  end note
+  User "1" -- "0..*" Rating : gives
+  Rating "0..*" -- "1" Movie : rates
+  MovieLensImporter --> MovieDatabase : imports users, movies and ratings
+  MovieDatabase ..> RatingSnapshot : loads
+  RatingSnapshot --> "0..*" Rating
+}
+
+package "Recommendations" #EAF5EB {
+  interface Recommender {
+    predict()
+    recommend()
+  }
+  class UserBasedRecommender
+  class ItemBasedRecommender
+  class MatrixFactorizationRecommender {
+    trainWithSGD()
+  }
+  interface Similarity <<Strategy>> {
+    calculate(left, right)
+  }
+  class CosineSimilarity
+  class PearsonSimilarity
+  CosineSimilarity ..|> Similarity
+  PearsonSimilarity ..|> Similarity
+  class ItemSimilarityCache
+  class PopularityBaseline
+  class Recommendation {
+    movieId
+    score
+    explanation
+  }
+  UserBasedRecommender ..|> Recommender
+  ItemBasedRecommender ..|> Recommender
+  MatrixFactorizationRecommender ..|> Recommender
+  UserBasedRecommender --> Similarity : constructor injection
+  ItemBasedRecommender --> Similarity : compares films
+  ItemBasedRecommender --> ItemSimilarityCache : reuses film neighbours
+  Recommender ..> PopularityBaseline : fallback
+  Recommender ..> Recommendation : returns
+}
+
+package "Training and evaluation" #F4EEFA {
+  class EpochStats {
+    epoch
+    trainingMSE
+    validationError
+  }
+  class EvaluationRunner {
+    compareModels()
+    checkAccuracyRegression()
+  }
+  class EvaluationResult {
+    rmse
+    precisionAt10
+  }
+  EvaluationRunner ..> EvaluationResult : reports
+}
+
+ApplicationService --> MovieDatabase : catalogue and profiles
+ApplicationService --> Recommender : requests scores
+ApplicationService --> EvaluationRunner : runs comparison
+Recommender ..> RatingSnapshot : uses training ratings
+MatrixFactorizationRecommender ..> EpochStats : publishes progress
+EvaluationRunner --> Recommender : tests each model
+@enduml

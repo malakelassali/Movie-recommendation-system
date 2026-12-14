@@ -6,7 +6,7 @@ Team: Aya, Malak and Douae.
 
 The app lets you browse movies, create a profile and rate what you have watched.
 We use user-based filtering, item-based filtering and matrix factorization for
-recommendations, with a popularity baseline for comparison.
+recommendations, with a movie-average baseline for comparison.
 
 Scores include explanations and mark fallbacks or older ratings. Use Training to
 train matrix factorization in the background, then see its recommendations.
@@ -25,6 +25,7 @@ For profiles that survive a restart, follow the [MySQL setup guide](importing-mo
 Without database settings, the app runs a session-only demo.
 The Training and Evaluation screens show progress and method comparisons.
 For Windows launchers and packaging, see [the Windows guide](WINDOWS.md).
+See [the development guide](DEVELOPMENT.md) for local checks and Jenkins setup.
 
 ## Run tests
 

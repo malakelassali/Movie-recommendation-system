@@ -57,6 +57,16 @@ class RecommendationMethodsTest {
     }
 
     @Test
+    void forYouUsesTheReferenceBaselineBeforeTraining() {
+        var methods = RecommendationMethods.withTrainedModel(() -> null);
+        var baseline = methods.getFirst();
+        var training = TinyMovieFixture.training();
+        assertEquals("Community baseline", baseline.name());
+        assertEquals(new PopularityBaseline(training, 0).recommend(1, TinyMovieFixture.MOVIE_IDS, 3),
+                baseline.recommend(training, movies, 1, 3).stream().map(RecommendationItem::score).toList());
+    }
+
+    @Test
     void explicitTrainingSettingsAreStillRespected() {
         var config = new TrainingConfig(2, .02, .01, 4, 7, 2);
         var models = new MatrixFactorizationModelStore();

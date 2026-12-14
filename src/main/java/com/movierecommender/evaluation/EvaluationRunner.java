@@ -5,6 +5,8 @@ import com.movierecommender.domain.Rating;
 import com.movierecommender.recommendation.ItemBasedPrediction;
 import com.movierecommender.recommendation.ItemBasedRecommender;
 import com.movierecommender.recommendation.ItemSimilarityBuilder;
+import com.movierecommender.recommendation.ItemSimilarityCache;
+import com.movierecommender.recommendation.ItemSimilarityConfig;
 import com.movierecommender.recommendation.MatrixFactorizationPrediction;
 import com.movierecommender.recommendation.MatrixFactorizationRecommender;
 import com.movierecommender.recommendation.PopularityBaseline;
@@ -35,26 +37,14 @@ public final class EvaluationRunner {
         }
         Prepared prepared= prepare(dataset, config);
         var outerTraining= EvaluationDataset.snapshot(dataset.trainingRatings());
-        Map<Integer, Set<Integer>> relevant= relevantMovies(dataset.testRatings());
-        List<Integer> eligible= relevant.keySet().stream().filter(userId ->
-                dataset.catalogueIds().size() - outerTraining.userRatingCount(userId) >= K).toList();
+        var relevant= eligibleRelevantMovies(dataset.testRatings(), outerTraining, dataset.catalogueIds().size());
+        List<Integer> eligible= List.copyOf(relevant.keySet());
         var results= new ArrayList<EvaluationResult>();
         for (Fitted fitted : prepared.models()) {
             checkInterrupted();
             long start= System.nanoTime();
             Errors errors= errors(fitted.model(), dataset.testRatings());
-            double precisionSum= 0;
-            for (int userId : eligible) {
-                checkInterrupted();
-                List<Integer> ranked= fitted.model().rank(userId, dataset.catalogueIds(), K).stream()
-                        .map(Prediction::movieId).toList();
-                if (ranked.size() != K) {
-                    throw new IllegalStateException("Every eligible user must receive ten recommendations");
-                }
-                precisionSum += Metrics.precisionAtK(ranked, relevant.get(userId), K);
-            }
-            OptionalDouble precision= eligible.isEmpty() ? OptionalDouble.empty()
-                    : OptionalDouble.of(precisionSum / eligible.size());
+            OptionalDouble precision= precisionAt10(fitted.model(), dataset.catalogueIds(), relevant);
             results.add(new EvaluationResult(fitted.selection().config().algorithm(), fitted.selection(), fitted.trials(),
                     dataset.testRatings().size(), errors.rmse(), precision, eligible.size(), errors.fallbackCount(),
                     fitted.tuningNanos(), fitted.trainingNanos(), System.nanoTime() - start));
@@ -75,19 +65,23 @@ public final class EvaluationRunner {
                 outerTraining.revision(), split.training().revision(), dataset.trainingRatings().size(),
                 split.training().ratings().size(), split.validation().size(), K, RELEVANCE_THRESHOLD);
         var fitted= new ArrayList<Fitted>();
+        var validationRelevant= eligibleRelevantMovies(split.validation(), split.training(), dataset.catalogueIds().size());
         for (var method : AlgorithmConfig.Method.values()) {
             checkInterrupted();
             long start= System.nanoTime();
             var trials= new ArrayList<EvaluationResult.ValidationTrial>();
+            var validationPools= new HashMap<ItemSimilarityConfig, ItemSimilarityCache>();
             EvaluationResult.ValidationTrial best= null;
             for (AlgorithmConfig candidate : config.candidates()) {
                 if (candidate.algorithm() != method) {
                     continue;
                 }
                 checkInterrupted();
-                Fit fit= fit(candidate, split.training(), split.validation(), -1);
+                Fit fit= fit(candidate, split.training(), split.validation(), -1, validationPools);
+                var rankingPrecision= candidate instanceof AlgorithmConfig.Baseline
+                        ? precisionAt10(fit.model(), dataset.catalogueIds(), validationRelevant) : OptionalDouble.empty();
                 var trial= new EvaluationResult.ValidationTrial(candidate,
-                        errors(fit.model(), split.validation()).rmse(), fit.selectedEpochs());
+                        errors(fit.model(), split.validation()).rmse(), fit.selectedEpochs(), rankingPrecision);
                 trials.add(trial);
                 if (best == null || trial.rmse() < best.rmse()) {
                     best= trial;
@@ -96,7 +90,7 @@ public final class EvaluationRunner {
             long tuningNanos= System.nanoTime() - start;
             Objects.requireNonNull(best, "Every method needs a candidate");
             start= System.nanoTime();
-            Fit refit= fit(best.config(), outerTraining, List.of(), best.selectedEpochs());
+            Fit refit= fit(best.config(), outerTraining, List.of(), best.selectedEpochs(), new HashMap<>());
             fitted.add(new Fitted(best, trials, refit.model(), outerTraining.revision(),
                     tuningNanos, System.nanoTime() - start));
         }
@@ -104,7 +98,8 @@ public final class EvaluationRunner {
     }
 
     // Factory: create the chosen engine.
-    private Fit fit(AlgorithmConfig config, RatingSnapshot training, List<Rating> validation, int selectedEpochs) {
+    private Fit fit(AlgorithmConfig config, RatingSnapshot training, List<Rating> validation, int selectedEpochs,
+                    Map<ItemSimilarityConfig, ItemSimilarityCache> itemPools) {
         return switch (config) {
             case AlgorithmConfig.Baseline baseline -> {
                 var engine= new PopularityBaseline(training, baseline.smoothing());
@@ -119,8 +114,8 @@ public final class EvaluationRunner {
                                 score.fallbackReason() != UserBasedPrediction.FallbackReason.NONE)).toList(), -1);
             }
             case AlgorithmConfig.ItemBased itemBased -> {
-                // Keep test ratings out of this cache.
-                var neighbours= new ItemSimilarityBuilder(training, itemBased.similarities()).build();
+                var neighbours= itemPools.computeIfAbsent(itemBased.similarities(),
+                        settings -> new ItemSimilarityBuilder(training, settings).build());
                 var engine= new ItemBasedRecommender(training, neighbours, itemBased.maxNeighbours(), itemBased.smoothing());
                 yield new Fit((user, candidates, limit) -> engine.recommendWithExplanations(user, candidates, limit).stream()
                         .map(score -> new Prediction(score.movieId(), score.predictedRating().orElseThrow(),
@@ -172,13 +167,27 @@ public final class EvaluationRunner {
         return new Errors(Metrics.rmse(actual, predicted), fallbackCount);
     }
 
-    private Map<Integer, Set<Integer>> relevantMovies(List<Rating> testRatings) {
+    private OptionalDouble precisionAt10(Model model, Set<Integer> catalogue, Map<Integer, Set<Integer>> relevant) {
+        double sum= 0;
+        for (var entry : relevant.entrySet()) {
+            checkInterrupted();
+            var ranked= model.rank(entry.getKey(), catalogue, K).stream().map(Prediction::movieId).toList();
+            if (ranked.size() != K) {
+                throw new IllegalStateException("Every eligible user must receive ten recommendations");
+            }
+            sum+= Metrics.precisionAtK(ranked, entry.getValue(), K);
+        }
+        return relevant.isEmpty() ? OptionalDouble.empty() : OptionalDouble.of(sum / relevant.size());
+    }
+
+    private Map<Integer, Set<Integer>> eligibleRelevantMovies(List<Rating> heldOut, RatingSnapshot training, int catalogueSize) {
         Map<Integer, Set<Integer>> relevant= new TreeMap<>();
-        for (Rating rating : testRatings) {
+        for (Rating rating : heldOut) {
             if (rating.stars() >= RELEVANCE_THRESHOLD) {
                 relevant.computeIfAbsent(rating.userId(), key -> new java.util.TreeSet<>()).add(rating.movieId());
             }
         }
+        relevant.keySet().removeIf(userId -> catalogueSize - training.userRatingCount(userId) < K);
         return relevant;
     }
 

@@ -30,9 +30,20 @@ public record EvaluationResult(AlgorithmConfig.Method algorithm, ValidationTrial
     }
 
     /** Use -1 without SGD, or 0 for the starting model. */
-    public record ValidationTrial(AlgorithmConfig config, double rmse, int selectedEpochs) {
+    public record ValidationTrial(AlgorithmConfig config, double rmse, int selectedEpochs, OptionalDouble precisionAt10) {
+        public ValidationTrial(AlgorithmConfig config, double rmse, int selectedEpochs) {
+            this(config, rmse, selectedEpochs, OptionalDouble.empty());
+        }
+
         public ValidationTrial {
             Objects.requireNonNull(config);
+            Objects.requireNonNull(precisionAt10);
+            if (precisionAt10.isPresent()) {
+                double precision= precisionAt10.getAsDouble();
+                if (!Double.isFinite(precision) || precision < 0 || precision > 1) {
+                    throw new IllegalArgumentException("Invalid validation precision");
+                }
+            }
             if (!Double.isFinite(rmse) || rmse < 0 || selectedEpochs < -1
                     || (config instanceof AlgorithmConfig.MatrixFactorization mf
                         ? selectedEpochs < 0 || selectedEpochs > mf.training().maxEpochs()

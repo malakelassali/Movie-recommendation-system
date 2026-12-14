@@ -1,0 +1,16 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+actor "Movie viewer" as Viewer
+rectangle "Movie Recommendation System" {
+  usecase "Browse and search movies" as Browse
+  usecase "View movie details" as Details
+  usecase "Rate a movie" as Rate
+  usecase "Get movie recommendations" as Recommend
+}
+Viewer -- Browse
+Viewer -- Details
+Viewer -- Rate
+Viewer -- Recommend
+@enduml

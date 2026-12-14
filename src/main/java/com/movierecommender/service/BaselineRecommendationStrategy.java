@@ -55,7 +55,8 @@ public final class BaselineRecommendationStrategy implements RecommendationStrat
         }
         double mean = snapshot.movieMean(movieId).orElseThrow();
         return new RecommendationExplanation(
-                "Estimated from community ratings, smoothed toward the overall average.",
+                smoothing == 0 ? "Average of this movie's community ratings."
+                        : "Estimated from community ratings, smoothed toward the overall average.",
                 List.of("Observed ratings for this movie: " + count,
                         String.format(Locale.ROOT, "Movie average: %.3f / 5", mean),
                         String.format(Locale.ROOT, "Overall average: %.3f / 5", global),

@@ -104,12 +104,24 @@ class EvaluationRunnerTest {
     }
 
     @Test
+    void baselineTrialReportsPrecisionOnValidationRatings() {
+        var source = EvaluationDataset.of(List.of(new Rating(1, 1, 5), new Rating(2, 1, 5)),
+                List.of(new Rating(3, 12, 5)), dataset().catalogueIds());
+        var config = new EvaluationConfig(.5, 7, config().candidates());
+        var baseline = new EvaluationRunner().run(source, config, "fixture", false).results().getFirst();
+        // Movie 1 wins the tie by ID. The validation user likes it, and the test user likes movie 12.
+        assertEquals(.1, baseline.selection().precisionAt10().orElseThrow(), 1e-12);
+        assertEquals(0, baseline.precisionAt10().orElseThrow());
+    }
+
+    @Test
     void excludesUsersWithoutRelevantItemsOrTenCandidatesAndReportsUndefinedPrecision() {
         var source = dataset();
         var smallCatalogue = Set.of(1, 2, 3, 4, 5);
         var small = EvaluationDataset.of(source.trainingRatings(), source.testRatings(), smallCatalogue);
         var report = new EvaluationRunner().run(small, config(), "fixture", true);
         assertTrue(report.workingTreeDirty());
+        assertTrue(report.results().getFirst().selection().precisionAt10().isEmpty());
         for (var result : report.results()) {
             assertEquals(0, result.eligibleUsers());
             assertTrue(result.precisionAt10().isEmpty());

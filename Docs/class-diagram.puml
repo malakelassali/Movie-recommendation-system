@@ -1,0 +1,173 @@
+@startuml
+title Movie Recommendation System — implemented classes
+hide empty members
+hide circle
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 30
+skinparam ranksep 38
+
+package "ui" #E8F1FA {
+  class MovieApplication {
+    +start(stage)
+  }
+  class ShellController {
+    -refreshCatalogue()
+  }
+}
+
+package "service" #E8F1FA {
+  interface CatalogueService {
+    +search(titleQuery, genre, offset, limit) : List<Movie>
+    +genres() : List<String>
+  }
+  class FakeCatalogueService
+  class TmdbPosterService {
+    +find(movie) : CompletableFuture<Optional<MovieMedia>>
+  }
+  class MovieMedia <<record>> {
+    tmdbId : int
+    overview : String
+    posterUrl : Optional<URI>
+    backdropUrl : Optional<URI>
+  }
+}
+MovieApplication ..> ShellController : creates
+MovieApplication ..> FakeCatalogueService : creates
+ShellController --> CatalogueService : searches
+ShellController --> "0..1" TmdbPosterService : loads posters
+FakeCatalogueService ..|> CatalogueService
+TmdbPosterService ..> MovieMedia : returns match
+
+package "domain" #F4F1EA {
+  class Movie <<record>> {
+    id : int
+    title : String
+    releaseYear : OptionalInt
+    genres : List<String>
+  }
+  class User <<record>> {
+    id : int
+    displayName : String
+  }
+  class Rating <<record>> {
+    userId : int
+    movieId : int
+    stars : int
+  }
+}
+CatalogueService ..> Movie : returns search results
+TmdbPosterService ..> Movie : matches title and year
+Rating ..> User : userId
+Rating ..> Movie : movieId
+
+package "dao" #F4F1EA {
+  interface MovieRepository {
+    +search(titleQuery, genreIds, page, size) : Page<Movie>
+    +findById(movieId) : Optional<Movie>
+  }
+  interface UserRepository {
+    +create(displayName) : User
+    +findAll() : List<User>
+    +findById(userId) : Optional<User>
+  }
+  interface RatingRepository {
+    +upsert(userId, movieId, stars) : RatingChange
+    +find(userId, movieId) : Optional<Integer>
+    +countForUser(userId) : int
+  }
+  class Page<T> <<record>>
+  class RatingChange <<record>>
+}
+MovieRepository ..> Movie
+MovieRepository ..> Page
+UserRepository ..> User
+RatingRepository ..> RatingChange
+
+package "data" #E9F4ED {
+  interface RatingSnapshotLoader {
+    +load() : RatingSnapshot
+  }
+  class RatingSnapshot {
+    +revision() : long
+    +ratingsByUser(userId)
+    +ratingsByMovie(movieId)
+    +userMean(userId) : OptionalDouble
+    +movieMean(movieId) : OptionalDouble
+    +globalMean() : OptionalDouble
+  }
+}
+RatingSnapshotLoader ..> RatingSnapshot : returns
+RatingSnapshot --> "0..*" Rating : indexes
+
+package "recommendation" #E9F4ED {
+  class UserBasedRecommender {
+    -maxNeighbours : int
+    -minOverlap : int
+    +predict(userId, movieId) : OptionalDouble
+    +predictWithExplanation(userId, movieId) : UserBasedPrediction
+    +recommend(userId, candidateMovieIds, limit) : List<ScoredMovie>
+    +recommendWithExplanations(userId, candidateMovieIds, limit) : List<UserBasedPrediction>
+  }
+  class PopularityBaseline {
+    -smoothing : double
+    +predict(movieId) : OptionalDouble
+    +recommend(userId, candidateMovieIds, limit) : List<ScoredMovie>
+  }
+  class ScoredMovie <<record>> {
+    movieId : int
+    predictedRating : double
+  }
+  class UserBasedPrediction <<record>> {
+    userId : int
+    movieId : int
+    snapshotRevision : long
+    userMean : OptionalDouble
+    predictedRating : OptionalDouble
+    unclampedRating : OptionalDouble
+  }
+  class "UserBasedPrediction.Contribution" as Contribution <<record>> {
+    userId : int
+    overlap : int
+    similarity : double
+    rating : double
+    userMean : double
+    +weightedDeviation() : double
+  }
+  enum "UserBasedPrediction.FallbackReason" as FallbackReason {
+    NONE
+    NO_TRAINING_RATINGS
+    UNKNOWN_USER
+    INSUFFICIENT_HISTORY
+    NO_ELIGIBLE_NEIGHBOURS
+    NO_RATING_SUPPORT
+  }
+  package "similarity" {
+    interface Similarity {
+      +calculate(left, right) : double
+    }
+    class CosineSimilarity
+    class PearsonSimilarity
+  }
+}
+UserBasedRecommender --> RatingSnapshot : reads training data
+UserBasedRecommender --> Similarity : compares users
+CosineSimilarity ..|> Similarity
+PearsonSimilarity ..|> Similarity
+UserBasedRecommender *-- PopularityBaseline : fallback
+PopularityBaseline --> RatingSnapshot
+PopularityBaseline ..> ScoredMovie
+UserBasedRecommender ..> ScoredMovie
+UserBasedRecommender ..> UserBasedPrediction : returns evidence
+UserBasedPrediction --> "0..*" Contribution : contributions
+UserBasedPrediction --> "1" FallbackReason : fallbackReason
+
+package "evaluation" #F7EDFA {
+  class Metrics {
+    {static} +rmse(actual, predicted) : double
+    {static} +precisionAtK(recommended, relevant, k) : double
+  }
+}
+caption Main catalogue and recommendation classes. Selected members are shown.
+@enduml

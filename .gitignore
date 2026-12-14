@@ -7,3 +7,7 @@ target/
 db.properties
 application-local.properties
 data/movielens/
+tmp/
+AGENTS.md
+Movie_Recommender_Team_Responsibilities.docx
+[Dd]ocs/report/

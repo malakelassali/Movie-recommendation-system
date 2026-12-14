@@ -49,6 +49,15 @@ class RecommendationServiceTest {
         assertTrue(fallback.explanation().facts().contains("Overall average: 3.750 / 5"));
     }
 
+    @Test void zeroSmoothingExplainsTheMovieAverage() {
+        ratingsFixture();
+        var first = service(List.of(new BaselineRecommendationStrategy(0)))
+                .recommend(1, "Community baseline", 1).items().getFirst();
+        assertEquals(2, first.movie().id());
+        assertEquals(4.0, first.score().predictedRating());
+        assertEquals("Average of this movie's community ratings.", first.explanation().summary());
+    }
+
     @Test void aNewSaveExcludesThatMovieOnTheNextRequest() {
         ratingsFixture();
         var recommendations = service(List.of(new BaselineRecommendationStrategy(10)));

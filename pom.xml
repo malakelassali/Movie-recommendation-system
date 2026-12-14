@@ -12,7 +12,6 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javafx.version>21.0.2</javafx.version>
         <junit.version>5.11.4</junit.version>
-        <!-- A1 additions -->
         <flyway.version>10.21.0</flyway.version>
         <mysql.connector.version>8.4.0</mysql.connector.version>
         <testcontainers.version>1.20.4</testcontainers.version>
@@ -34,14 +33,14 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
-        <!-- C: TMDB poster service -->
+        <!-- TMDB poster service -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
             <version>2.13.2</version>
         </dependency>
 
-        <!-- A1: database and migrations -->
+        <!-- Database and migrations -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
@@ -84,7 +83,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
             </plugin>
-            <!-- A1: runs *IT classes (real MySQL) during verify -->
+            <!-- Run database integration tests during verify. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
